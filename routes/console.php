@@ -48,6 +48,7 @@ Artisan::command('iteacher:check-production', function () {
         'Secure HttpOnly session cookie' => config('session.secure') === true && config('session.http_only') === true,
         'Host-only SameSite cookie' => empty(config('session.domain')) && in_array(config('session.same_site'), ['lax', 'strict'], true),
         'SQLite database outside public directory' => config('database.default') === 'sqlite' && $dbPath !== false && $publicPath !== false && ! str_starts_with($dbPath, $publicPath.DIRECTORY_SEPARATOR),
+        'Stateful SPA domain configured' => is_array($url) && in_array(($url['host'] ?? '').(isset($url['port']) ? ':'.$url['port'] : ''), config('sanctum.stateful', []), true),
         'Production assets built' => is_file(public_path('build/manifest.json')) && ! is_file(public_path('hot')),
     ];
     foreach ($checks as $label => $passed) {

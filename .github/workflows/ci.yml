@@ -22,6 +22,9 @@ jobs:
           extensions: pdo, pdo_sqlite, sqlite3
           coverage: none
 
+      - name: Lint PHP application and tests
+        run: find app bootstrap config database routes tests -name '*.php' -print0 | xargs -0 -n1 php -l > /dev/null
+
       - name: Validate Composer manifest and lock
         run: composer validate --no-check-publish
 
@@ -149,3 +152,37 @@ jobs:
           done
           curl --silent --fail http://127.0.0.1:8000/up > /dev/null
           node tests/browser/regression.mjs
+
+      - name: Verify production configuration and release caches on test data
+        shell: bash
+        run: |
+          set -euo pipefail
+          export APP_ENV=production
+          export APP_DEBUG=false
+          export APP_URL=https://release-check.example.test
+          export DB_CONNECTION=sqlite
+          export DB_DATABASE="$RUNNER_TEMP/iteacher-browser.sqlite"
+          export SESSION_DRIVER=database
+          export SESSION_HTTP_ONLY=true
+          export SESSION_SECURE_COOKIE=true
+          export SESSION_SAME_SITE=lax
+          export SANCTUM_STATEFUL_DOMAINS=release-check.example.test
+          test -f "$DB_DATABASE"
+          composer install --no-dev --no-interaction --prefer-dist --optimize-autoloader
+          composer check-platform-reqs --no-dev
+          if APP_DEBUG=true php artisan iteacher:check-production; then
+            echo "Preflight incorrectly accepted debug mode"
+            exit 1
+          fi
+          php artisan config:cache
+          php artisan route:cache
+          php artisan view:cache
+          php artisan iteacher:check-production
+          php artisan migrate:status
+          php artisan schedule:list
+          echo "PASS: production preflight, no-dev dependencies, cached config/routes/views"
+
+      - name: Verify backup and restore on the disposable browser database
+        shell: bash
+        run: |
+          python3 tests/release/verify-backup.py "$RUNNER_TEMP/iteacher-browser.sqlite" "$RUNNER_TEMP/iteacher-restore.sqlite"
