@@ -46,6 +46,11 @@ jobs:
       - name: Run tests
         run: php artisan test
 
+      # Discovery only until the existing dependency advisories are triaged.
+      - name: Report Composer dependency advisories (non-blocking)
+        continue-on-error: true
+        run: composer audit --locked --format=json
+
   frontend:
     name: Node / Vite
     runs-on: ubuntu-latest
@@ -69,9 +74,15 @@ jobs:
       - name: Build frontend
         run: npm run build
 
+      # Discovery only; known findings must be resolved before deployment.
+      - name: Report npm dependency advisories (non-blocking)
+        continue-on-error: true
+        run: npm audit --json
+
   browser:
     name: Browser / Chromium
-    runs-on: ubuntu-latest
+    # Pin the OS supported by the pinned Playwright release.
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
       contents: read

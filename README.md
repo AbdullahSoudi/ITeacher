@@ -237,7 +237,7 @@ POST   /api/student/lessons/{lesson}/complete  Mark lesson complete (idempotent)
 
 ## Local Setup
 
-**Prerequisites:** PHP 8.2+, Composer, Node.js 20.19+ or 22.12+, a local web server (Laravel Herd, Valet, or `php artisan serve`).
+**Prerequisites:** PHP 8.4+, Composer, Node.js 20.19+ or 22.12+, a local web server (Laravel Herd, Valet, or `php artisan serve`).
 
 ```bash
 # 1. Install PHP dependencies
@@ -379,3 +379,4 @@ Ensure `node_modules` is present (`npm install`), then run `npm run build`. The 
 - `npm test`: frontend API and utility contract tests using the Node test runner.
 - `npm run build`: production frontend build.
 - The Browser / Chromium CI job installs pinned Playwright tooling in an isolated directory and exercises the built SPA against an ephemeral SQLite database. It creates synthetic accounts and lessons through the API. It blocks external requests, so the video test checks the iframe URL and UI, not actual YouTube playback. Never run the browser fixture against a real database; the script creates courses, students and enrollments and changes their state.
+- The browser CI runner is pinned to Ubuntu 24.04 for compatibility with Playwright 1.58.2. Composer and npm dependency audit reports are currently informational, not release approval; unresolved security advisories must be triaged before production deployment.
