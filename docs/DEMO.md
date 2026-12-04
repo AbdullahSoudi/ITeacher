@@ -9,3 +9,7 @@ Recommended Railway service: single instance, serverless/sleep enabled, port 808
 ## Portfolio polish
 
 The demo uses a dedicated bilingual role picker, clear read-only indicators and disabled save/confirmation controls. Teacher dashboard displays all five API metrics. Public screenshots are captured from the running application, never mocked. CI's normal application mode retains full write functionality.
+
+## Live entry point
+
+[Open ITeacher](https://iteacher-demo-demo.up.railway.app/). Select the teacher or student role. The service may sleep to conserve resources. The hosted runtime is pinned to a reviewed commit; later documentation commits do not automatically redeploy it.

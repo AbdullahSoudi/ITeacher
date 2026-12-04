@@ -54,5 +54,8 @@ Thumbs.db
 
 # Local HTTP request scratch files (may contain credentials)
 /storage/req*.json
-/.claude/settings.local.json
+/.claude/
 /tests/browser/node_modules/
+
+# Generated public demo screenshots (CI exports reviewed previews separately)
+/demo-screenshots/
