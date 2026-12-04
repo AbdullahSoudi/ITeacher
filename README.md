@@ -14,7 +14,7 @@ A private LMS (Learning Management System) for a single teacher to manage studen
 | Styling | Tailwind CSS v4 |
 | Database | SQLite |
 | Build | Vite 7, laravel-vite-plugin |
-| Runtime | PHP 8.2+ |
+| Runtime | PHP 8.4+ |
 
 ---
 
@@ -237,7 +237,7 @@ POST   /api/student/lessons/{lesson}/complete  Mark lesson complete (idempotent)
 
 ## Local Setup
 
-**Prerequisites:** PHP 8.2+, Composer, Node.js 18+, a local web server (Laravel Herd, Valet, or `php artisan serve`).
+**Prerequisites:** PHP 8.2+, Composer, Node.js 20.19+ or 22.12+, a local web server (Laravel Herd, Valet, or `php artisan serve`).
 
 ```bash
 # 1. Install PHP dependencies
