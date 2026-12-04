@@ -1,6 +1,6 @@
 import { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
 import * as authApi from '../api/auth.js';
-import { subscribeToInvalidation } from '../api/session.js';
+import { advanceSession, clearLegacyStorage, subscribeToInvalidation } from '../api/session.js';
 
 const AuthContext = createContext(null);
 
@@ -10,32 +10,26 @@ export function AuthProvider({ children }) {
     const [error, setError] = useState(null);
     const [verificationFailed, setVerificationFailed] = useState(false);
     const operation = useRef(0);
+    const channel = useRef(null);
 
     const verifySession = useCallback(async () => {
         const requestId = ++operation.current;
-        const token = authApi.getStoredToken();
+        advanceSession();
         setLoading(true);
         setError(null);
         setVerificationFailed(false);
-
         try {
-            if (!token) {
-                setUser(null);
-                return;
-            }
             const response = await authApi.fetchMe();
-            if (requestId === operation.current && authApi.getStoredToken() === token) {
-                setUser(response.user || response);
-            }
+            if (requestId === operation.current) setUser(response.user || response);
         } catch (err) {
             if (requestId !== operation.current) return;
             setUser(null);
-            // Only the API's explicit session-invalid response clears the token.
-            if (authApi.getStoredToken() === token) {
+            if (err.status === 401) return;
+            if (err.status === 403 && err.data?.code === 'ACCOUNT_INACTIVE') {
+                setError('الحساب غير نشط. تواصل مع المعلم.');
+            } else {
                 setVerificationFailed(true);
                 setError('تعذر التحقق من الجلسة. حاول مجدداً.');
-            } else {
-                setError(err.message);
             }
         } finally {
             if (requestId === operation.current) setLoading(false);
@@ -43,68 +37,77 @@ export function AuthProvider({ children }) {
     }, []);
 
     useEffect(() => {
+        clearLegacyStorage();
         const unsubscribe = subscribeToInvalidation(reason => {
             ++operation.current;
             setUser(null);
             setLoading(false);
             setVerificationFailed(false);
-            setError(reason === 'inactive'
-                ? 'الحساب غير نشط. تواصل مع المعلم.'
-                : 'انتهت الجلسة. سجل الدخول مجدداً.');
+            setError(reason === 'inactive' ? 'الحساب غير نشط. تواصل مع المعلم.' : 'انتهت الجلسة. سجل الدخول مجدداً.');
         });
+        if (typeof BroadcastChannel !== 'undefined') {
+            channel.current = new BroadcastChannel('iteacher-auth-events');
+            channel.current.onmessage = () => verifySession();
+        }
         verifySession();
         return () => {
             ++operation.current;
             unsubscribe();
+            channel.current?.close();
+            channel.current = null;
         };
     }, [verifySession]);
 
     const login = async (identifier, password) => {
-        ++operation.current;
+        const requestId = ++operation.current;
+        advanceSession();
         setLoading(true);
         setError(null);
         setVerificationFailed(false);
         try {
             const response = await authApi.login(identifier, password);
-            const currentUser = response.user || response;
-            setUser(currentUser);
+            const currentUser = response.user;
+            if (requestId === operation.current) {
+                advanceSession();
+                setUser(currentUser);
+                channel.current?.postMessage('changed');
+            }
             return currentUser;
         } catch (err) {
             const validation = err.status === 422 && err.data?.errors;
-            const message = validation
-                ? Object.values(validation).flat().join(', ')
-                : (err.status === 401 ? 'بيانات الدخول غير صحيحة' : err.message || 'فشل تسجيل الدخول');
-            setError(message);
-            setUser(null);
-            setVerificationFailed(Boolean(authApi.getStoredToken()));
+            const message = validation ? Object.values(validation).flat().join(', ') : err.message || 'فشل تسجيل الدخول';
+            if (requestId === operation.current) {
+                setError(message);
+                setUser(null);
+            }
             throw new Error(message);
         } finally {
-            setLoading(false);
+            if (requestId === operation.current) setLoading(false);
         }
     };
 
     const logout = async () => {
-        ++operation.current;
-        setLoading(true);
+        const requestId = ++operation.current;
+        advanceSession();
+        setError(null);
         try {
             await authApi.logout();
-            setError(null);
+            if (requestId === operation.current) {
+                advanceSession();
+                setUser(null);
+                setVerificationFailed(false);
+                channel.current?.postMessage('changed');
+            }
+            return true;
         } catch {
-            setError('تم تسجيل الخروج محلياً، ولم يتم تأكيد إلغاء الجلسة على الخادم.');
-        } finally {
-            setUser(null);
-            setVerificationFailed(false);
-            setLoading(false);
+            if (requestId === operation.current) setError('تعذر تسجيل الخروج من الخادم. أعد المحاولة.');
+            return false;
         }
     };
 
-    return (
-        <AuthContext.Provider value={{ user, login, logout, loading, error, verificationFailed, verifySession }}>
-            {children}
-        </AuthContext.Provider>
-    );
+    return <AuthContext.Provider value={{ user, login, logout, loading, error, verificationFailed, verifySession }}>
+        {children}
+    </AuthContext.Provider>;
 }
 
-export function useAuth() {
-    return useContext(AuthContext);
-}
+export const useAuth = () => useContext(AuthContext);

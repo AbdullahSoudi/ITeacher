@@ -3,6 +3,7 @@
 namespace App\Actions\Admin;
 
 use App\Models\User;
+use App\Support\AccountSessions;
 use App\Support\StudentCodeSequence;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
@@ -14,9 +15,9 @@ class StudentAccounts
 {
     public function create(array $data): array
     {
-        $plainPassword = Str::random(10);
+        $plainPassword = Str::random(16);
         $passwordHash = Hash::make($plainPassword);
-        
+
 
         try {
             $student = DB::transaction(fn () => User::create([
@@ -48,7 +49,7 @@ class StudentAccounts
                 $student->update($data);
 
                 if (! $student->is_active) {
-                    $student->tokens()->delete();
+                    AccountSessions::revoke($student);
                 }
             }, 3);
         } catch (UniqueConstraintViolationException $exception) {
@@ -66,18 +67,18 @@ class StudentAccounts
     {
         DB::transaction(function () use ($student) {
             $student = User::students()->whereKey($student->id)->lockForUpdate()->firstOrFail();
-            $student->tokens()->delete();
+            AccountSessions::revoke($student);
             $student->delete();
         });
     }
 
     public function resetPassword(User $student): string
     {
-        $plainPassword = Str::random(10);
+        $plainPassword = Str::random(16);
         DB::transaction(function () use ($student, $plainPassword) {
             $student = User::students()->whereKey($student->id)->lockForUpdate()->firstOrFail();
             $student->update(['password' => Hash::make($plainPassword)]);
-            $student->tokens()->delete();
+            AccountSessions::revoke($student);
         });
 
         return $plainPassword;

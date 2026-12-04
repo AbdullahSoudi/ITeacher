@@ -50,9 +50,10 @@ const studentNavItems = [
 ];
 
 export default function AppShell() {
-    const { user, logout } = useAuth();
+    const { user, logout, error } = useAuth();
     const navigate = useNavigate();
     const [sidebarOpen, setSidebarOpen] = useState(false);
+    const [loggingOut, setLoggingOut] = useState(false);
     const [mobile, setMobile] = useState(() => window.matchMedia('(max-width: 1023px)').matches);
     const menuButton = useRef(null);
     const closeMenu = () => { setSidebarOpen(false); requestAnimationFrame(() => menuButton.current?.focus()); };
@@ -67,8 +68,11 @@ export default function AppShell() {
     const navItems = user?.role === 'admin' ? adminNavItems : studentNavItems;
 
     const handleLogout = async () => {
-        await logout();
-        navigate('/login');
+        if (loggingOut) return;
+        setLoggingOut(true);
+        const success = await logout();
+        setLoggingOut(false);
+        if (success) navigate('/login');
     };
 
     return (
@@ -126,9 +130,10 @@ export default function AppShell() {
                         </div>
                         <button
                             onClick={handleLogout}
+                            disabled={loggingOut}
                             className="text-xs text-red-500 hover:text-red-700 px-2.5 py-1.5 rounded-lg hover:bg-red-50 transition-colors shrink-0 mr-2"
                         >
-                            خروج
+                            {loggingOut ? 'جاري الخروج...' : 'خروج'}
                         </button>
                     </div>
                 </div>
@@ -166,6 +171,7 @@ export default function AppShell() {
 
                 {/* Page content */}
                 <main className="flex-1 p-4 lg:p-6 max-w-6xl w-full mx-auto">
+                    {error && <div role="alert" className="mb-4 rounded-lg bg-red-50 p-3 text-red-700">{error}</div>}
                     <Outlet />
                 </main>
             </div>

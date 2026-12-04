@@ -9,7 +9,7 @@ A private LMS (Learning Management System) for a single teacher to manage studen
 | Layer | Technology |
 |---|---|
 | Backend | Laravel 12 |
-| Authentication | Laravel Sanctum 4.3 (Bearer token) |
+| Authentication | Laravel Sanctum 4.3 (HttpOnly browser session + optional bearer API) |
 | Frontend | React 19, React Router v7 |
 | Styling | Tailwind CSS v4 |
 | Database | SQLite |
@@ -51,8 +51,8 @@ resources/
   js/
     app.jsx           React entry — mounts AuthProvider + BrowserRouter + AppRoutes
     api/
-      client.js       Shared fetch wrapper (Bearer token, 401 handling, 204 handling)
-      auth.js         login, logout, fetchMe, token storage helpers
+      client.js       Shared fetch wrapper (same-origin cookies, CSRF, HTTP errors)
+      auth.js         browser session login, logout, fetchMe
       admin/
         dashboard.js  fetchDashboard
         students.js   CRUD + resetPassword
@@ -106,15 +106,7 @@ resources/
 
 The login endpoint accepts a single `identifier` field and tries `student_code` first, then `email`.
 
-On successful login the backend returns a Sanctum plain-text token. The frontend stores it in `localStorage` under the key `iteacher_auth` as `{ "token": "..." }`.
-
-Every subsequent request attaches the token as `Authorization: Bearer <token>`.
-
-On logout the backend deletes the token (`204 No Content`) and the frontend clears `localStorage`.
-
-On `401` the API client clears the stored token automatically.
-
-Bearer tokens expire 720 minutes (12 hours) after issuance. Disabling or deleting a student, or resetting a student's password, revokes all of that student's tokens. Protected routes also reject inactive accounts on every request.
+The React SPA initializes CSRF protection via `GET /sanctum/csrf-cookie` and authenticates through `POST /api/auth/session`. The authentication cookie is HttpOnly and SameSite; mutations send the XSRF-TOKEN value in the X-XSRF-TOKEN header. The browser no longer stores bearer credentials in localStorage. Logout uses `POST /api/auth/session/logout`. The session has a 120-minute default idle lifetime and a 12-hour absolute lifetime. Resetting or disabling an account invalidates all sessions through auth_version and revokes bearer tokens. Non-browser clients may still use the original bearer endpoints; tokens expire after 12 hours.
 
 Route protection is enforced on two levels:
 - **Backend** — `auth:sanctum` + `active` + `admin` or `student` middleware on every protected route
@@ -129,12 +121,14 @@ All routes are prefixed with `/api`.
 ### Auth
 
 ```
-POST   /api/auth/login              Authenticate; returns token + user object
+POST   /api/auth/session            Browser session login (CSRF protected)
+POST   /api/auth/session/logout     Browser session logout (CSRF protected)
+POST   /api/auth/login              Non-browser bearer login; returns token + user object
 POST   /api/auth/logout             Delete current token (returns 204)
 GET    /api/auth/me                 Return current authenticated user
 ```
 
-Login is throttled to 5 requests per minute per IP.
+Both login endpoints share a rate limiter: 5 attempts/minute per identifier and IP and 30 attempts/minute per IP.
 
 ### Admin
 
@@ -258,7 +252,7 @@ DB_CONNECTION=sqlite
 DB_DATABASE=database/database.sqlite
 DB_FOREIGN_KEYS=true
 
-SESSION_DRIVER=file
+SESSION_DRIVER=database
 CACHE_STORE=file
 
 ADMIN_EMAIL=admin@iteacher.test
@@ -336,7 +330,7 @@ Generic components (Button, Card, Badge, Toast, ConfirmDialog, EmptyState, Loadi
 - No payment or subscription system.
 - No public student registration — the admin creates all student accounts.
 - Single admin account only.
-- Bearer tokens expire after 12 hours; there is no refresh token mechanism. Browser storage is a remaining security-hardening item.
+- Bearer tokens expire after 12 hours; the first-party browser uses HttpOnly session cookies and CSRF.
 - Lessons support YouTube URLs only — no file uploads or other video providers.
 - No email notifications (mailer is set to `log` driver).
 - No student-facing search or filtering.
@@ -352,7 +346,7 @@ Ensure `APP_URL` in `.env` exactly matches the domain you are accessing (includi
 
 **401 Unauthorized after login**
 
-The stored token was deleted or invalidated. The API client clears `localStorage` automatically on `401`. Re-login to obtain a new token.
+The session or API token expired or was revoked. Re-login; the browser uses HttpOnly session cookies.
 
 **SQLite "unable to open database file"**
 
@@ -380,3 +374,7 @@ Ensure `node_modules` is present (`npm install`), then run `npm run build`. The 
 - `npm run build`: production frontend build.
 - The Browser / Chromium CI job installs pinned Playwright tooling in an isolated directory and exercises the built SPA against an ephemeral SQLite database. It creates synthetic accounts and lessons through the API. It blocks external requests, so the video test checks the iframe URL and UI, not actual YouTube playback. Never run the browser fixture against a real database; the script creates courses, students and enrollments and changes their state.
 - The browser CI runner is pinned to Ubuntu 24.04 for compatibility with Playwright 1.58.2. Composer and npm dependency audits are blocking CI checks. A passing audit reports no known advisories in the scanned application locks at that time; it is not a complete security assessment. CI uses Node 22.
+
+## Deployment and security operations
+
+See [P07 production runbook](docs/P07-production-readiness.md) before deploying. Initial seeding does not reset an existing admin. Rotate real exposed credentials using the interactive maintenance command; never put passwords into Git or shell arguments.

@@ -1,57 +1,22 @@
 import { apiRequest } from './client.js';
-import { getStoredToken, storeToken, removeStoredToken } from './session.js';
 
-export { getStoredToken, storeToken, removeStoredToken };
-
-/**
- * Login with identifier (student_code/email) and password
- * Returns { user, token }
- */
-export async function login(identifier, password) {
-    const response = await apiRequest('POST', '/auth/login', {
-        identifier,
-        password,
+async function csrf() {
+    const response = await fetch('/sanctum/csrf-cookie', {
+        credentials: 'same-origin', cache: 'no-store', headers: { Accept: 'application/json' },
     });
-
-    if (response.token) {
-        storeToken(response.token);
-    }
-
-    return response;
+    if (!response.ok) throw new Error('تعذر بدء الجلسة الآمنة. حاول مجدداً.');
 }
 
-/**
- * Logout (delete current token)
- */
+export async function login(identifier, password) {
+    await csrf();
+    return apiRequest('POST', '/auth/session', { identifier, password }, { notify: false });
+}
+
 export async function logout() {
-    const token = getStoredToken();
-    try {
-        if (token) await apiRequest('POST', '/auth/logout');
-    } finally {
-        if (getStoredToken() === token) removeStoredToken();
-    }
+    await csrf();
+    return apiRequest('POST', '/auth/session/logout', null, { notify: false });
 }
 
-/**
- * Get current authenticated user
- */
 export async function fetchMe() {
-    return await apiRequest('GET', '/auth/me');
+    return apiRequest('GET', '/auth/me', null, { notify: false });
 }
-
-/**
- * Check if user is authenticated
- */
-export function isAuthenticated() {
-    return getStoredToken() !== null;
-}
-
-export default {
-    getStoredToken,
-    storeToken,
-    removeStoredToken,
-    login,
-    logout,
-    fetchMe,
-    isAuthenticated,
-};
