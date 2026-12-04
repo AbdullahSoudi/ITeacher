@@ -38,6 +38,7 @@ Route::middleware(['auth:sanctum', 'active', 'admin'])->prefix('admin')->group(f
 
     // Courses
     Route::get('/courses',                          [AdminCourseController::class, 'index']);
+    Route::get('/courses/options',                  [AdminCourseController::class, 'options']);
     Route::post('/courses',                         [AdminCourseController::class, 'store']);
     Route::get('/courses/{course}',                 [AdminCourseController::class, 'show']);
     Route::put('/courses/{course}',                 [AdminCourseController::class, 'update']);

@@ -17,8 +17,8 @@ class StudentController extends Controller
     public function index(Request $request): JsonResponse
     {
         $query = User::students()
-            ->withCount('enrollments')
-            ->latest();
+            ->withCount(['enrollments' => fn ($query) => $query->whereHas('course')])
+            ->latest()->orderByDesc('id');
 
         if ($request->filled('search')) {
             $search = $request->input('search');
@@ -42,8 +42,8 @@ class StudentController extends Controller
     {
         abort_if($student->role !== 'student', 404);
 
-        $student->loadCount('enrollments');
-        $student->load('enrollments.course:id,title,is_active');
+        $student->loadCount(['enrollments' => fn ($query) => $query->whereHas('course')]);
+        $student->load(['enrollments' => fn ($query) => $query->whereHas('course')->with('course:id,title,is_active')]);
 
         return response()->json($student);
     }
