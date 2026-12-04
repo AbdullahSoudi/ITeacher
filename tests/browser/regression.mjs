@@ -66,6 +66,19 @@ const visible = locator => locator.waitFor({ state: 'visible' });
 try {
     const studentPage = await newPage();
     await login(studentPage, student.student_code, studentPassword, '/student/courses');
+    const cookies = await studentPage.context().cookies();
+    const sessionCookie = cookies.find(item => item.name !== 'XSRF-TOKEN' && item.httpOnly);
+    assert.ok(sessionCookie, 'Authentication must use an HttpOnly cookie');
+    assert.equal(await studentPage.evaluate(name => document.cookie.includes(name + '='), sessionCookie.name), false);
+    assert.equal(await studentPage.evaluate(() => localStorage.getItem('iteacher_auth')), null);
+    const csrfStatus = await studentPage.evaluate(async id => {
+        const response = await fetch('/api/student/lessons/' + id + '/complete', {
+            method: 'POST', headers: { Accept: 'application/json' }, credentials: 'same-origin',
+        });
+        return response.status;
+    }, first.id);
+    assert.equal(csrfStatus, 419, 'Cookie-authenticated mutation must reject missing CSRF token');
+    console.log('PASS: HttpOnly browser session and CSRF enforcement');
     await visible(studentPage.getByText(course.title, { exact: true }));
     await visible(studentPage.getByText('0%', { exact: true }));
     await studentPage.getByText(course.title, { exact: true }).click();
@@ -184,6 +197,12 @@ try {
     await visible(mobilePage.getByRole('row').filter({ hasText: student.name }));
     assert.equal(await mobilePage.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true);
     console.log('PASS: mobile navigation opens, closes with Escape and keeps page width');
+
+    await adminPage.getByRole('button', { name: 'خروج', exact: true }).click();
+    await adminPage.waitForURL(base + '/login');
+    const loggedOutStatus = await adminPage.evaluate(async () => (await fetch('/api/auth/me', { headers: { Accept: 'application/json' } })).status);
+    assert.equal(loggedOutStatus, 401);
+    console.log('PASS: server-confirmed browser logout');
 
     assert.deepEqual(uncaught, [], 'No uncaught React/browser errors');
     console.log('PASS: browser regression suite');

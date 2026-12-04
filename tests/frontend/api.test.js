@@ -1,90 +1,77 @@
 import test, { beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { apiRequest } from '../../resources/js/api/client.js';
-import { getStoredToken, storeToken, subscribeToInvalidation } from '../../resources/js/api/session.js';
-import { logout } from '../../resources/js/api/auth.js';
+import { getSessionGeneration, advanceSession, clearLegacyStorage, subscribeToInvalidation } from '../../resources/js/api/session.js';
+import { login, logout } from '../../resources/js/api/auth.js';
 import { fetchAvailableCourses } from '../../resources/js/api/admin/enrollments.js';
 
 const realFetch = globalThis.fetch;
-let values;
 beforeEach(() => {
-    values = new Map();
-    Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: {
-        getItem: key => values.get(key) ?? null,
-        setItem: (key, value) => values.set(key, value),
-        removeItem: key => values.delete(key),
-    }});
-    storeToken('old-token');
+    advanceSession();
+    Object.defineProperty(globalThis, 'document', { configurable: true, value: { cookie: 'XSRF-TOKEN=csrf%3Dvalue' } });
 });
 afterEach(() => {
     globalThis.fetch = realFetch;
-    delete globalThis.localStorage;
+    delete globalThis.document;
 });
-const json = (data, status = 200) => new Response(JSON.stringify(data), {
-    status, headers: { 'Content-Type': 'application/json' },
-});
+const json = (data, status = 200) => new Response(JSON.stringify(data), { status, headers: { 'Content-Type': 'application/json' } });
 
-test('401 removes token and notifies the auth provider', async () => {
-    const reasons = [];
-    const unsubscribe = subscribeToInvalidation(reason => reasons.push(reason));
-    try {
-        globalThis.fetch = async () => json({ message: 'Unauthenticated' }, 401);
-        await assert.rejects(apiRequest('GET', '/student/courses'), { status: 401 });
-        assert.equal(getStoredToken(), null);
-        assert.deepEqual(reasons, ['unauthorized']);
-    } finally {
-        unsubscribe();
-    }
-});
-test('inactive account invalidates session', async () => {
-    const reasons = [];
-    const unsubscribe = subscribeToInvalidation(reason => reasons.push(reason));
-    try {
-        globalThis.fetch = async () => json({ code: 'ACCOUNT_INACTIVE' }, 403);
-        await assert.rejects(apiRequest('GET', '/auth/me'), { status: 403 });
-        assert.equal(getStoredToken(), null);
-        assert.deepEqual(reasons, ['inactive']);
-    } finally {
-        unsubscribe();
-    }
-});
-test('normal 403 leaves session intact', async () => {
-    globalThis.fetch = async () => json({ message: 'Forbidden' }, 403);
+for (const [status, data, reason] of [[401, {}, 'unauthorized'], [419, {}, 'unauthorized'], [403, { code: 'ACCOUNT_INACTIVE' }, 'inactive']]) {
+    test('invalid session ' + status + ' notifies auth state', async () => {
+        const reasons = [];
+        const unsubscribe = subscribeToInvalidation(value => reasons.push(value));
+        try {
+            globalThis.fetch = async () => json(data, status);
+            await assert.rejects(apiRequest('GET', '/student/courses'), { status });
+            assert.deepEqual(reasons, [reason]);
+        } finally { unsubscribe(); }
+    });
+}
+test('normal 403 does not invalidate session', async () => {
+    const initial = getSessionGeneration();
+    globalThis.fetch = async () => json({}, 403);
     await assert.rejects(apiRequest('GET', '/student/courses/1'), { status: 403 });
-    assert.equal(getStoredToken(), 'old-token');
+    assert.equal(getSessionGeneration(), initial);
 });
 test('late 401 cannot invalidate newer login', async () => {
-    globalThis.fetch = async () => {
-        storeToken('new-token');
-        return json({}, 401);
-    };
+    let current;
+    globalThis.fetch = async () => { current = advanceSession(); return json({}, 401); };
     await assert.rejects(apiRequest('GET', '/auth/me'), { status: 401 });
-    assert.equal(getStoredToken(), 'new-token');
+    assert.equal(getSessionGeneration(), current);
 });
-test('network error does not erase token', async () => {
+test('network error does not invalidate session', async () => {
+    const initial = getSessionGeneration();
     globalThis.fetch = async () => { throw new TypeError('offline'); };
     await assert.rejects(apiRequest('GET', '/auth/me'));
-    assert.equal(getStoredToken(), 'old-token');
+    assert.equal(getSessionGeneration(), initial);
 });
-test('server failure retains token and hides raw internal error', async () => {
+test('server failure hides raw internal error', async () => {
     globalThis.fetch = async () => json({ message: 'internal database error' }, 500);
-    await assert.rejects(apiRequest('GET', '/auth/me'), err =>
-        err.status === 500 && err.data === null && !err.message.includes('database'));
-    assert.equal(getStoredToken(), 'old-token');
+    await assert.rejects(apiRequest('GET', '/auth/me'), error => error.status === 500 && error.data === null && !error.message.includes('database'));
 });
-test('login does not attach old bearer token', async () => {
+test('login initializes CSRF and uses only same-origin cookies', async () => {
+    const urls = [];
     globalThis.fetch = async (url, options) => {
+        urls.push(url);
+        assert.equal(options.credentials, 'same-origin');
         assert.equal(options.headers.Authorization, undefined);
-        return json({ token: 'new-token' });
+        if (url === '/sanctum/csrf-cookie') return new Response(null, { status: 204 });
+        assert.equal(options.headers['X-XSRF-TOKEN'], 'csrf=value');
+        return json({ user: { id: 1 } });
     };
-    await apiRequest('POST', '/auth/login', { identifier: 'test', password: 'test' });
+    assert.deepEqual(await login('test', 'password'), { user: { id: 1 } });
+    assert.deepEqual(urls, ['/sanctum/csrf-cookie', '/api/auth/session']);
 });
-test('logout removes local token even if server is unreachable', async () => {
+test('logout does not claim success if server is unreachable', async () => {
     globalThis.fetch = async () => { throw new TypeError('offline'); };
     await assert.rejects(logout());
-    assert.equal(getStoredToken(), null);
 });
-test('course selector follows every page', async () => {
+test('legacy browser token storage is removed without reading it', () => {
+    let removed;
+    Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: { removeItem(key) { removed = key; }, getItem() { throw new Error('must not read legacy token'); } } });
+    try { clearLegacyStorage(); assert.equal(removed, 'iteacher_auth'); } finally { delete globalThis.localStorage; }
+});
+test('course selector follows every lightweight page', async () => {
     const requests = [];
     globalThis.fetch = async url => {
         requests.push(url);

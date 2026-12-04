@@ -1,382 +1,333 @@
 # ITeacher
 
-A private LMS (Learning Management System) for a single teacher to manage students, courses, and video-based lessons. The admin creates student accounts, organises courses with YouTube lessons, controls enrollments, and tracks lesson completion per student.
+**An access-controlled learning management system for independent teachers.**
 
----
+ITeacher brings student accounts, course enrollment, video lessons and progress tracking into a single Arabic, right-to-left web application. Teachers manage their classes through an admin dashboard, while students access only their assigned active courses.
 
-## Tech Stack
+[Features](#features) · [Architecture](#architecture) · [Getting started](#getting-started) · [API](#api-overview) · [Testing](#testing-and-quality-gates) · [Deployment](#deployment)
+
+> **Release status:** The integrated remediation branch has passed automated verification. See the [verified CI run](https://github.com/AbdullahSoudi/ITeacher/actions/runs/47416004074) for commit `925f58c` and the [release acceptance record](docs/REMEDIATION-STATUS.md). This is a release candidate, not a deployed production service.
+
+## Features
+
+| Teacher / Admin | Student |
+| --- | --- |
+| Create, edit, disable and soft-delete student accounts | Sign in with a generated student code and password |
+| Reset passwords and revoke existing sessions | View assigned active courses and course progress |
+| Manage courses, lessons and lesson order | Watch embedded YouTube lessons |
+| Assign or revoke course access | Navigate between lessons |
+| View dashboard totals and enrollment details | Mark lessons complete and track progress |
+
+- Arabic RTL interface with responsive navigation and keyboard-accessible dialogs.
+- Secure first-party browser sessions with server-side authorization.
+- Transactional student code allocation, atomic bulk enrollment and idempotent lesson completion.
+- Historical completion records remain available for otherwise live entities after enrollment revocation. Dashboard totals include inactive, non-deleted entities.
+
+## Technology stack
 
 | Layer | Technology |
-|---|---|
-| Backend | Laravel 12 |
-| Authentication | Laravel Sanctum 4.3 (Bearer token) |
-| Frontend | React 19, React Router v7 |
-| Styling | Tailwind CSS v4 |
+| --- | --- |
+| Backend | PHP 8.4, Laravel 12 |
+| Authentication | Laravel Sanctum 4, HttpOnly sessions and optional bearer API |
+| Frontend | React 19, React Router 7, Tailwind CSS 4 |
+| Build tooling | Vite 7, Node.js 22 |
 | Database | SQLite |
-| Build | Vite 7, laravel-vite-plugin |
-| Runtime | PHP 8.4+ |
+| Verification | PHPUnit, Node.js test runner, Playwright / Chromium, GitHub Actions |
 
----
+Application dependencies are pinned by `composer.lock` and `package-lock.json`. SQLite is the verified database target; other database engines are not certified by the test suite.
 
-## Project Structure
+## Architecture
 
+ITeacher is a Laravel modular monolith serving a same-origin React single-page application. HTTP controllers coordinate requests, actions encapsulate transactional use cases, policies enforce access, queries build read projections, and resources define student-facing API responses. Eloquent provides persistence without redundant generic repository abstractions.
+
+```mermaid
+flowchart TD
+    A["React SPA · Admin / Student"] --> B["Laravel routes · Sanctum · CSRF"]
+    B --> C["Controllers · Form Requests"]
+    C --> D["Policies"]
+    C --> E["Actions · Transactional use cases"]
+    C --> F["Queries · Read projections"]
+    E --> G["Eloquent models"]
+    F --> G
+    G --> H[("SQLite")]
+    F --> I["JSON resources"]
+    I --> A
 ```
+
+### Repository layout
+
+```text
 app/
+  Actions/          Account, enrollment, authentication and learning use cases
   Http/
-    Controllers/Api/
-      Auth/           AuthController (login, logout, me)
-      Admin/          DashboardController, StudentController,
-                      CourseController, LessonController,
-                      EnrollmentController
-      Student/        CourseController, LessonController,
-                      ProgressController
-    Middleware/
-      EnsureUserIsAdmin.php
-      EnsureUserIsStudent.php
-  Models/
-    User.php, Course.php, Lesson.php,
-    Enrollment.php, LessonProgress.php
-
+    Controllers/    HTTP orchestration
+    Middleware/     Account state, role checks and security headers
+    Requests/       Input validation
+    Resources/      Student API response contracts
+  Models/           Eloquent entities and relationships
+  Policies/         Course and lesson authorization
+  Queries/          Student read projections
+  Support/          Student code sequence, session revocation, YouTube parsing
 database/
-  migrations/         Schema definitions for all tables
-  seeders/
-    AdminSeeder.php   Creates admin account from .env values
-    DatabaseSeeder.php
-
+  factories/        Test data
+  migrations/       Schema, constraints, session table and lookup indexes
+  seeders/          Initial admin bootstrap
+resources/js/
+  api/              Shared HTTP client and domain API modules
+  components/       Shared UI, forms and layout
+  context/          Authentication state
+  hooks/            Request freshness and dialog focus
+  pages/            Admin, student and shared pages
+  router/           Protected and lazy-loaded routes
+  utils/            Reusable frontend logic
 routes/
-  api.php             All API routes (auth, admin, student)
-
-resources/
-  css/app.css         Tailwind entry
-  js/
-    app.jsx           React entry — mounts AuthProvider + BrowserRouter + AppRoutes
-    api/
-      client.js       Shared fetch wrapper (Bearer token, 401 handling, 204 handling)
-      auth.js         login, logout, fetchMe, token storage helpers
-      admin/
-        dashboard.js  fetchDashboard
-        students.js   CRUD + resetPassword
-        courses.js    CRUD + fetchCourseStudents
-        lessons.js    CRUD + validateYouTubeUrl
-        enrollments.js enroll, revoke, fetchStudentEnrollments
-      student/
-        courses.js    fetchMyCourses, fetchCourse
-        lessons.js    fetchLesson, extractYouTubeVideoId
-        progress.js   markLessonComplete
-    context/
-      AuthContext.jsx Global auth state (user, login, logout, loading)
-    router/
-      ProtectedRoute.jsx Role guard — redirects or renders AccessDeniedPage
-      routes.jsx         All route definitions in one place
-    components/
-      layout/
-        AppShell.jsx  Shared shell with nav and Outlet
-      ui/             Button, Card, Badge, Toast, ConfirmDialog,
-                      EmptyState, LoadingSkeleton
-      admin/          StudentForm, CourseForm, LessonForm,
-                      CredentialsModal, StudentEnrollmentsModal
-    pages/
-      shared/         LoginPage, AccessDeniedPage
-      admin/          DashboardPage, StudentsPage, StudentDetailPage,
-                      CoursesPage, CourseDetailPage
-      student/        MyCoursesPage, CourseDetailPage, LessonPlayerPage
+  api.php           Bearer-compatible API and protected domain endpoints
+  web.php           Browser session endpoints and SPA entry
+  console.php       Maintenance commands and scheduled token cleanup
+tests/
+  Feature/          Backend behavior and API contracts
+  Unit/             Backend unit tests
+  frontend/         Frontend API and utility tests
+  browser/          End-to-end Chromium regression scenarios
+  concurrency/      Multi-process SQLite HTTP regression suite
+  release/          Disposable database backup/restore verification
+docs/               Engineering decisions and release runbook
+blueprint/          Original product and design specifications
+.github/workflows/  Continuous integration
 ```
 
----
+### Data model
 
-## Features (Phase 1)
-
-- **Admin login** via email and password
-- **Student login** via auto-generated student code and password
-- **Student management** — create, view, update, soft delete, reset password
-- **Course management** — create, view, update, soft delete, activate/deactivate
-- **Lesson management** — create, view, update, soft delete, ordered within course
-- **Enrollment management** — enroll student in one or more courses, revoke enrollment
-- **Dashboard metrics** — active students, active courses, total lessons, total enrollments, total lesson completions
-- **Lesson player** — embedded YouTube video with previous/next navigation
-- **Lesson completion tracking** — student marks a lesson complete; progress shown per course
-
----
-
-## Authentication
-
-**Admin** logs in with an email address set in `.env`.
-
-**Students** log in with a `student_code` (auto-generated, format `STU-0001`) and a system-generated password shown once at creation.
-
-The login endpoint accepts a single `identifier` field and tries `student_code` first, then `email`.
-
-On successful login the backend returns a Sanctum plain-text token. The frontend stores it in `localStorage` under the key `iteacher_auth` as `{ "token": "..." }`.
-
-Every subsequent request attaches the token as `Authorization: Bearer <token>`.
-
-On logout the backend deletes the token (`204 No Content`) and the frontend clears `localStorage`.
-
-On `401` the API client clears the stored token automatically.
-
-Bearer tokens expire 720 minutes (12 hours) after issuance. Disabling or deleting a student, or resetting a student's password, revokes all of that student's tokens. Protected routes also reject inactive accounts on every request.
-
-Route protection is enforced on two levels:
-- **Backend** — `auth:sanctum` + `active` + `admin` or `student` middleware on every protected route
-- **Frontend** — `ProtectedRoute` component checks `user.role`; wrong role renders `AccessDeniedPage`
-
----
-
-## API Overview
-
-All routes are prefixed with `/api`.
-
-### Auth
-
-```
-POST   /api/auth/login              Authenticate; returns token + user object
-POST   /api/auth/logout             Delete current token (returns 204)
-GET    /api/auth/me                 Return current authenticated user
+```mermaid
+erDiagram
+    USERS ||--o{ ENROLLMENTS : has
+    COURSES ||--o{ ENROLLMENTS : receives
+    COURSES ||--o{ LESSONS : contains
+    USERS ||--o{ LESSON_PROGRESS : tracks
+    LESSONS ||--o{ LESSON_PROGRESS : records
 ```
 
-Login is throttled to 5 requests per minute per IP.
+Key integrity rules:
 
-### Admin
+- Live phone and email identifiers are unique when non-null. Soft-deleted identifiers can be reused; student codes remain globally unique.
+- Student codes are allocated transactionally, rather than by counting existing accounts.
+- Each user/course enrollment and user/lesson progress pair is unique.
+- Bulk enrollment accepts 1–100 distinct, non-deleted course IDs and is atomic.
+- Automatic lesson ordering is serialized; equal explicitly assigned order values are resolved by ID.
+- Account versioning invalidates browser sessions when credentials or account eligibility change.
 
-All routes require `auth:sanctum` + `EnsureUserIsAdmin`.
+See [P02 data integrity decisions](docs/P02-data-integrity.md) before upgrading an existing database.
 
-```
-GET    /api/admin/dashboard                              Metrics summary
+## Getting started
 
-GET    /api/admin/students                               Paginated list; ?search= supported
-POST   /api/admin/students                               Create student; returns generated_password
-GET    /api/admin/students/{student}                     Student detail with enrollments
-PUT    /api/admin/students/{student}                     Update name, phone, is_active
-DELETE /api/admin/students/{student}                     Soft delete
-POST   /api/admin/students/{student}/reset-password      Generate new password; returns it once
+### Prerequisites
 
-GET    /api/admin/students/{student}/enrollments         Enrolled courses for student
-POST   /api/admin/students/{student}/enroll              Bulk enroll in courses (course_ids[])
-DELETE /api/admin/students/{student}/enroll/{course}     Revoke one enrollment
+- Git, PHP 8.4 with PDO SQLite and SQLite3 extensions, and Composer.
+- Node.js 22.12+ (within the Node 22 line used by CI) and npm.
+- A local development environment, such as Laravel Herd or the built-in PHP server.
 
-GET    /api/admin/courses                                Paginated list with lesson/enrollment counts
-POST   /api/admin/courses                                Create course
-GET    /api/admin/courses/{course}                       Course detail with lessons
-PUT    /api/admin/courses/{course}                       Update course
-DELETE /api/admin/courses/{course}                       Soft delete
-GET    /api/admin/courses/{course}/students              Enrolled students for course
+### 1. Clone and install
 
-GET    /api/admin/courses/{course}/lessons               Lessons for course (ordered)
-POST   /api/admin/courses/{course}/lessons               Add lesson to course
-PUT    /api/admin/lessons/{lesson}                       Update lesson
-DELETE /api/admin/lessons/{lesson}                       Soft delete lesson
-```
-
-### Student
-
-All routes require `auth:sanctum` + `EnsureUserIsStudent`.
-
-```
-GET    /api/student/courses                    Enrolled active courses with per-course progress
-GET    /api/student/courses/{course}           Course detail with lessons and is_completed per lesson
-GET    /api/student/lessons/{lesson}           Lesson detail with is_completed, prev/next lesson IDs
-POST   /api/student/lessons/{lesson}/complete  Mark lesson complete (idempotent)
-```
-
----
-
-## Database Schema
-
-### users
-| Column | Type | Notes |
-|---|---|---|
-| id | bigint PK | |
-| role | enum(admin, student) | default: student |
-| name | string(150) | |
-| phone | string(30) | nullable |
-| email | string(150) | nullable; used for admin login |
-| student_code | string(30) | nullable, unique; used for student login |
-| password | string | bcrypt hashed |
-| is_active | boolean | default: true |
-| deleted_at | timestamp | soft delete |
-
-### courses
-| Column | Type | Notes |
-|---|---|---|
-| id | bigint PK | |
-| title | string(200) | |
-| description | text | nullable |
-| is_active | boolean | default: true |
-| deleted_at | timestamp | soft delete |
-
-### lessons
-| Column | Type | Notes |
-|---|---|---|
-| id | bigint PK | |
-| course_id | FK → courses | cascade delete |
-| title | string(200) | |
-| description | text | nullable |
-| youtube_url | text | full YouTube URL |
-| order | integer | default: 1; indexed with course_id |
-| deleted_at | timestamp | soft delete |
-
-### enrollments
-| Column | Type | Notes |
-|---|---|---|
-| id | bigint PK | |
-| user_id | FK → users | cascade delete |
-| course_id | FK → courses | cascade delete |
-| | | unique(user_id, course_id) |
-
-### lesson_progress
-| Column | Type | Notes |
-|---|---|---|
-| id | bigint PK | |
-| user_id | FK → users | cascade delete |
-| lesson_id | FK → lessons | cascade delete |
-| is_completed | boolean | default: false |
-| completed_at | datetime | nullable |
-| | | unique(user_id, lesson_id) |
-
----
-
-## Local Setup
-
-**Prerequisites:** PHP 8.4+, Composer, Node.js 20.19+ or 22.12+, a local web server (Laravel Herd, Valet, or `php artisan serve`).
+For a fresh local checkout of the current repository default branch:
 
 ```bash
-# 1. Install PHP dependencies
-composer install
+git clone https://github.com/AbdullahSoudi/ITeacher.git
+cd ITeacher
+```
 
-# 2. Copy and configure environment
+While the remediation PRs are still open, switch to the integrated candidate to use the implementation described here:
+
+```bash
+git switch feat/p07-session-and-release-hardening
+composer install
+npm ci
+```
+
+### 2. Configure the environment
+
+For a new installation only, copy `.env.example` to `.env`:
+
+```bash
 cp .env.example .env
 php artisan key:generate
 ```
 
-Edit `.env`:
+On Windows PowerShell, use `Copy-Item .env.example .env` instead of `cp` if preferred. Do not overwrite an existing environment file or regenerate an existing application key.
 
-```env
-APP_NAME=ITeacher
-APP_URL=http://iteacher.test      # or http://localhost:8000
+Configure the following values for local HTTP development:
+
+```dotenv
+APP_ENV=local
+APP_DEBUG=true
+APP_URL=http://127.0.0.1:8000
 
 DB_CONNECTION=sqlite
 DB_DATABASE=database/database.sqlite
 DB_FOREIGN_KEYS=true
 
-SESSION_DRIVER=file
+SESSION_DRIVER=database
+SESSION_LIFETIME=120
+SESSION_HTTP_ONLY=true
+SESSION_SECURE_COOKIE=false
+SESSION_SAME_SITE=lax
+SESSION_DOMAIN=null
+SANCTUM_STATEFUL_DOMAINS=127.0.0.1:8000
 CACHE_STORE=file
 
 ADMIN_EMAIL=admin@iteacher.test
-ADMIN_PASSWORD= # set your own strong password before seeding
+ADMIN_PASSWORD=
 ```
 
-```bash
-# 3. Create the SQLite database file
-touch database/database.sqlite
+Set your own unique admin email and a strong 12–72-byte password in the local `.env` before initial seeding. Do not commit credentials. For another local hostname, update both `APP_URL` and `SANCTUM_STATEFUL_DOMAINS`.
 
-# 4. Run migrations and seed the admin account
+### 3. Initialize the database
+
+Create the SQLite file if it does not exist:
+
+```bash
+php -r "file_exists('database/database.sqlite') || touch('database/database.sqlite');"
 php artisan migrate
 php artisan db:seed
+```
 
-# 5. Install and build frontend assets
-npm install
+If your environment cannot resolve the relative SQLite path, set `DB_DATABASE` to its absolute path. The admin seeder creates an initial account only; it does not reset an existing administrator's credentials.
+
+### 4. Build and run
+
+```bash
 npm run build
-
-# 6. Start the application
-#    Option A — virtual host (Herd / Valet)
-#    Point the vhost document root to: public/
-
-#    Option B — built-in server
-php artisan serve
-# Visit http://localhost:8000
+php artisan serve --host=127.0.0.1 --port=8000
 ```
 
-Alternatively, `composer setup` runs steps 1–5 in one command (see `composer.json`).
+Open [http://127.0.0.1:8000](http://127.0.0.1:8000) and sign in using the admin account you configured. Create students and courses from the admin interface.
 
-### Development mode
+For local development with Vite hot reload, run `php artisan serve --host=127.0.0.1 --port=8000` and `npm run dev` in separate terminals. The optional `composer dev` script starts the app, queue, log viewer and Vite together.
 
-Run all services concurrently (server, queue worker, log viewer, Vite HMR):
+## Authentication and security
+
+The first-party SPA uses Laravel Sanctum cookie-based authentication:
+
+1. Request `GET /sanctum/csrf-cookie`.
+2. Submit credentials to `POST /api/auth/session`.
+3. Send same-origin cookies and the `X-XSRF-TOKEN` header for state-changing requests.
+4. Sign out through `POST /api/auth/session/logout`.
+
+The session identifier is HttpOnly, and the browser does not retain bearer credentials in localStorage. The default inactivity timeout is 120 minutes, with a 12-hour absolute session lifetime. Production deployments must use HTTPS and secure cookies.
+
+Non-browser integrations may explicitly use the original bearer login endpoint; issued tokens expire after 12 hours. Account deactivation, deletion and password resets revoke tokens and invalidate old sessions. Authentication routes share a rate limiter of five attempts per minute per identifier/IP and thirty attempts per minute per IP.
+
+Role middleware and course/lesson policies enforce access on the server. Security headers and blocking dependency audits provide additional safeguards, but do not replace an independent security assessment.
+
+## API overview
+
+Protected endpoints use Sanctum authentication and account-state checks, plus role and resource authorization as applicable.
+
+### Authentication
+
+| Method | Endpoint | Purpose |
+| --- | --- | --- |
+| GET | `/sanctum/csrf-cookie` | Initialize browser CSRF protection |
+| POST | `/api/auth/session` | Browser login |
+| POST | `/api/auth/session/logout` | Browser logout |
+| POST | `/api/auth/login` | Non-browser bearer login |
+| POST | `/api/auth/logout` | Revoke the current bearer token |
+| GET | `/api/auth/me` | Current authenticated user |
+
+### Admin
+
+| Method | Endpoint |
+| --- | --- |
+| GET | `/api/admin/dashboard` |
+| GET, POST | `/api/admin/students` |
+| GET, PUT, DELETE | `/api/admin/students/{student}` |
+| POST | `/api/admin/students/{student}/reset-password` |
+| GET | `/api/admin/students/{student}/enrollments` |
+| POST | `/api/admin/students/{student}/enroll` |
+| DELETE | `/api/admin/students/{student}/enroll/{course}` |
+| GET, POST | `/api/admin/courses` |
+| GET | `/api/admin/courses/options` |
+| GET, PUT, DELETE | `/api/admin/courses/{course}` |
+| GET | `/api/admin/courses/{course}/students` |
+| GET, POST | `/api/admin/courses/{course}/lessons` |
+| PUT, DELETE | `/api/admin/lessons/{lesson}` |
+
+Student and course list endpoints paginate at 15 items. The lightweight course-options endpoint paginates at 100 items and omits aggregate counts. The student list supports `?search=`.
+
+### Student
+
+| Method | Endpoint |
+| --- | --- |
+| GET | `/api/student/courses` |
+| GET | `/api/student/courses/{course}` |
+| GET | `/api/student/lessons/{lesson}` |
+| POST | `/api/student/lessons/{lesson}/complete` |
+
+Run `php artisan route:list` to inspect the actual routes. The implementation and tests take precedence over the original blueprint where later decisions changed the contract.
+
+## Testing and quality gates
 
 ```bash
-composer dev
+php artisan test
+npm test
+npm run build
+composer audit --locked
+npm audit
 ```
 
----
+CI checks PHP syntax, application migrations, frontend build, dependency advisories, backend and frontend regressions, multi-process concurrency, Chromium user journeys, and release-mode configuration. Browser and concurrency fixtures use isolated synthetic data and must never be pointed at a real database.
 
-## Default Credentials
+### Verified release-candidate snapshot
 
-The admin account is created by `AdminSeeder` using the values in `.env`. Set a unique `ADMIN_EMAIL` and strong `ADMIN_PASSWORD` before seeding. Do not use credentials from old examples, and rotate any credentials previously committed to Git.
+The following results are recorded for [commit 925f58c](https://github.com/AbdullahSoudi/ITeacher/commit/925f58c9ea04dc1ac0c1f6cf1d2c35ad1b9d59fc) in [CI run 47416004074](https://github.com/AbdullahSoudi/ITeacher/actions/runs/47416004074):
 
----
+| Check | Result |
+| --- | --- |
+| Backend tests | 55 passed (195 assertions) |
+| Frontend tests | 35 passed |
+| Chromium browser scenarios | 9 passed |
+| Concurrent HTTP requests | 56 processed with expected results and verified database invariants |
+| Composer and npm dependency audits | 0 reported advisories / affected packages at run time |
+| Production build and configuration/cache checks | Passed |
+| Disposable SQLite backup and restore | Passed |
 
-## Development Notes
+These are observed results from a particular commit, not a permanent security guarantee or a live production benchmark.
 
-**Adding a new admin page**
+## Deployment
 
-1. Create the page component in `resources/js/pages/admin/`.
-2. Add any API functions to the relevant module in `resources/js/api/admin/`.
-3. Register the route in `resources/js/router/routes.jsx` inside the admin `ProtectedRoute` block.
-4. Add the backend route in `routes/api.php` under the `admin` group.
+Follow the [production readiness runbook](docs/P07-production-readiness.md) before any release. It covers HTTPS, the public document root, backups, migration safety, environment configuration, deployment checks, credential rotation and rollback.
 
-**Adding a new student page**
-
-Same pattern using `resources/js/pages/student/`, `resources/js/api/student/`, and the student route block in `routes.jsx`.
-
-**Where API calls live**
-
-All HTTP calls go through `resources/js/api/client.js` via `apiRequest`. Domain-specific modules in `api/admin/` and `api/student/` are the only files that call `apiRequest` directly. Pages import from these modules, never from `client.js` directly.
-
-**Layout**
-
-`components/layout/AppShell.jsx` wraps all authenticated pages. It reads the current user from `AuthContext` and renders a navigation bar above the page `<Outlet />`.
-
-**Reusable UI components**
-
-Generic components (Button, Card, Badge, Toast, ConfirmDialog, EmptyState, LoadingSkeleton) live in `components/ui/`. Admin-specific forms and modals live in `components/admin/`.
-
----
-
-## Known Limitations (Phase 1)
-
-- No payment or subscription system.
-- No public student registration — the admin creates all student accounts.
-- Single admin account only.
-- Bearer tokens expire after 12 hours; there is no refresh token mechanism. Browser storage is a remaining security-hardening item.
-- Lessons support YouTube URLs only — no file uploads or other video providers.
-- No email notifications (mailer is set to `log` driver).
-- No student-facing search or filtering.
-- Student progress is per-lesson only; there is no course-level certificate or completion record.
-
----
-
-## Troubleshooting
-
-**CORS or 419 errors**
-
-Ensure `APP_URL` in `.env` exactly matches the domain you are accessing (including protocol and port). Sanctum derives stateful domains from this value.
-
-**401 Unauthorized after login**
-
-The stored token was deleted or invalidated. The API client clears `localStorage` automatically on `401`. Re-login to obtain a new token.
-
-**SQLite "unable to open database file"**
-
-The file `database/database.sqlite` does not exist. Create it:
+Maintenance commands:
 
 ```bash
-touch database/database.sqlite
-php artisan migrate
+php artisan iteacher:check-production
+php artisan iteacher:rotate-admin
 ```
 
-**Vite build errors**
+The rotation command prompts interactively for credentials and revokes existing admin sessions and tokens. Run it deliberately against the intended environment. Never store real credentials in source control or pass them as shell arguments.
 
-Ensure `node_modules` is present (`npm install`), then run `npm run build`. The build entry points are `resources/js/app.jsx` and `resources/css/app.css`.
+A production deployment is not part of the verified local/CI release candidate.
 
-**Student cannot log in**
+## Scope and limitations
 
-- Confirm the student's `is_active` is `true` (the admin can toggle this on the student detail page).
-- The login identifier for students is the `student_code` (e.g. `STU-0001`), not an email address.
-- The initial password is displayed once at creation and once on password reset — it is not stored in plain text and cannot be retrieved after closing the modal.
+- Single-teacher MVP; no multi-tenancy, public registration or payments.
+- YouTube is the supported video provider. Unlisted links are shareable; this is not DRM.
+- No video upload, certificates or notification delivery service.
+- SQLite is the tested database engine.
+- Real-host HTTPS, real video playback, independent penetration testing, comprehensive accessibility testing and production load testing remain separate acceptance activities.
 
-## Automated regression checks
+## Engineering documentation
 
-- `php artisan test`: backend feature and unit tests (SQLite test database).
-- `npm test`: frontend API and utility contract tests using the Node test runner.
-- `npm run build`: production frontend build.
-- The Browser / Chromium CI job installs pinned Playwright tooling in an isolated directory and exercises the built SPA against an ephemeral SQLite database. It creates synthetic accounts and lessons through the API. It blocks external requests, so the video test checks the iframe URL and UI, not actual YouTube playback. Never run the browser fixture against a real database; the script creates courses, students and enrollments and changes their state.
-- The browser CI runner is pinned to Ubuntu 24.04 for compatibility with Playwright 1.58.2. Composer and npm dependency audits are blocking CI checks. A passing audit reports no known advisories in the scanned application locks at that time; it is not a complete security assessment. CI uses Node 22.
+| Document | Contents |
+| --- | --- |
+| [Original PRD](blueprint/01_PRD.md) | MVP goals and product scope |
+| [Remediation and acceptance record](docs/REMEDIATION-STATUS.md) | Review sequence, CI evidence and release limitations |
+| [P02 — Data integrity](docs/P02-data-integrity.md) | Constraints, transactions and migration safety |
+| [P03 — Dependency security](docs/P03-dependency-security.md) | Lockfile updates and audit gates |
+| [P04 — Backend architecture](docs/P04-backend-architecture.md) | Policies, actions, API resources and query efficiency |
+| [P05 — Frontend quality](docs/P05-frontend-quality.md) | Request state, keyboard navigation and lazy loading |
+| [P06 — Performance](docs/P06-performance.md) | Lightweight projections and lookup indexes |
+| [P07 — Production readiness](docs/P07-production-readiness.md) | Browser session security and operational runbook |
+
+## Author
+
+Developed by [Abdullah Soudi](https://github.com/AbdullahSoudi).
