@@ -34,6 +34,6 @@ class EnrollmentController extends Controller
     {
         abort_if($student->role !== 'student', 404);
         $this->enrollment->revoke($student, $course);
-        return response()->noContent();
+        return response()->json(null, 204);
     }
 }
