@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, Link } from 'react-router-dom';
 import { fetchMyCourses } from '../../api/student/courses';
 import { courseProgress } from '../../utils/progress.js';
 
@@ -65,10 +65,10 @@ export default function MyCoursesPage() {
             const { progress, lessonsCount, completedCount } = courseProgress(course);
 
             return (
-              <div
+              <Link
                 key={course.id}
-                className="bg-white rounded-lg shadow-md hover:shadow-lg transition-shadow border border-gray-200 overflow-hidden cursor-pointer"
-                onClick={() => navigate(`/student/courses/${course.id}`)}
+                className="block bg-white rounded-lg shadow-md hover:shadow-lg transition-shadow border border-gray-200 overflow-hidden cursor-pointer"
+                to={`/student/courses/${course.id}`}
               >
                 {/* Card Header - Gradient Background */}
                 <div className="h-24 bg-gradient-to-l from-blue-600 to-blue-500" />
@@ -103,7 +103,7 @@ export default function MyCoursesPage() {
                         {progress}%
                       </span>
                     </div>
-                    <div className="w-full bg-gray-200 rounded-full h-2">
+                    <div role="progressbar" aria-label="نسبة التقدم" aria-valuemin={0} aria-valuemax={100} aria-valuenow={progress} className="w-full bg-gray-200 rounded-full h-2">
                       <div
                         className="bg-blue-600 h-2 rounded-full transition-all duration-300"
                         style={{ width: `${progress}%` }}
@@ -133,7 +133,7 @@ export default function MyCoursesPage() {
                 <div className="px-6 py-3 bg-gray-50 border-t border-gray-200 text-right">
                   <p className="text-xs text-gray-500">انقر لعرض الدروس →</p>
                 </div>
-              </div>
+              </Link>
             );
           })}
         </div>

@@ -1,4 +1,5 @@
-import { useState, useEffect } from 'react';
+import { useDialogFocus } from '../../hooks/useDialogFocus.js';
+import { useState, useEffect, useId } from 'react';
 import { validateYouTubeUrl } from '../../api/admin/lessons';
 
 export default function LessonForm({
@@ -96,6 +97,8 @@ export default function LessonForm({
         onSubmit(formData);
     };
 
+    const dialogRef = useDialogFocus(isOpen, onCancel, isLoading);
+    const titleId = useId();
     if (!isOpen) return null;
 
     return (
@@ -103,23 +106,23 @@ export default function LessonForm({
             {/* Overlay */}
             <div
                 className="absolute inset-0 bg-black/30"
-                onClick={onCancel}
+                onClick={isLoading ? undefined : onCancel}
             />
 
             {/* Form */}
-            <div className="relative bg-white rounded-xl shadow-lg p-8 max-w-sm mx-4 max-h-[90vh] overflow-y-auto">
-                <h2 className="text-2xl font-bold text-gray-900 mb-6">
+            <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1} className="relative bg-white rounded-xl shadow-lg p-6 w-full max-w-sm mx-4 max-h-[90dvh] overflow-y-auto max-h-[90vh] overflow-y-auto">
+                <h2 id={titleId} className="text-2xl font-bold text-gray-900 mb-6">
                     {isEdit ? 'تعديل درس' : 'إضافة درس جديد'}
                 </h2>
 
                 <form onSubmit={handleSubmit} className="space-y-4">
                     <div>
-                        <label className="block text-sm font-medium text-gray-700 mb-1.5">
+                        <label htmlFor={titleId + '-title'} className="block text-sm font-medium text-gray-700 mb-1.5">
                             عنوان الدرس
                         </label>
                         <input
                             type="text"
-                            name="title"
+                            id={titleId + '-title'} name="title"
                             value={formData.title}
                             onChange={handleChange}
                             placeholder="أدخل عنوان الدرس"
@@ -134,11 +137,11 @@ export default function LessonForm({
                     </div>
 
                     <div>
-                        <label className="block text-sm font-medium text-gray-700 mb-1.5">
+                        <label htmlFor={titleId + '-description'} className="block text-sm font-medium text-gray-700 mb-1.5">
                             الوصف (اختياري)
                         </label>
                         <textarea
-                            name="description"
+                            id={titleId + '-description'} name="description"
                             value={formData.description}
                             onChange={handleChange}
                             placeholder="أدخل وصف الدرس"
@@ -151,12 +154,12 @@ export default function LessonForm({
                     </div>
 
                     <div>
-                        <label className="block text-sm font-medium text-gray-700 mb-1.5">
+                        <label htmlFor={titleId + '-youtube_url'} className="block text-sm font-medium text-gray-700 mb-1.5">
                             رابط YouTube
                         </label>
                         <input
                             type="text"
-                            name="youtube_url"
+                            id={titleId + '-youtube_url'} name="youtube_url"
                             value={formData.youtube_url}
                             onChange={handleChange}
                             placeholder="https://www.youtube.com/watch?v=..."
@@ -176,12 +179,12 @@ export default function LessonForm({
 
                     {isEdit && (
                         <div>
-                            <label className="block text-sm font-medium text-gray-700 mb-1.5">
+                            <label htmlFor={titleId + '-order'} className="block text-sm font-medium text-gray-700 mb-1.5">
                                 ترتيب الدرس
                             </label>
                             <input
                                 type="number"
-                                name="order"
+                                id={titleId + '-order'} name="order"
                                 value={formData.order || ''}
                                 onChange={handleChange}
                                 placeholder="أدخل رقم الترتيب"

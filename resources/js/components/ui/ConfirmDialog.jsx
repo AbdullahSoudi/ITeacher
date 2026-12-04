@@ -1,3 +1,4 @@
+import { useDialogFocus } from '../../hooks/useDialogFocus.js';
 import { useId } from 'react';
 
 export default function ConfirmDialog({
@@ -13,6 +14,7 @@ export default function ConfirmDialog({
 }) {
     const titleId = useId();
     const messageId = useId();
+    const dialogRef = useDialogFocus(isOpen, onCancel, isLoading);
     if (!isOpen) return null;
 
     return (
@@ -24,7 +26,7 @@ export default function ConfirmDialog({
             />
 
             {/* Dialog */}
-            <div role="dialog" aria-modal="true" aria-labelledby={titleId} aria-describedby={messageId} className="relative bg-white rounded-xl shadow-lg p-6 max-w-sm mx-4">
+            <div ref={dialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby={titleId} aria-describedby={messageId} className="relative bg-white rounded-xl shadow-lg p-6 max-w-sm mx-4">
                 <h2 id={titleId} className="text-lg font-bold text-gray-900 mb-2">{title}</h2>
                 <p id={messageId} className="text-sm text-gray-600 mb-6">{message}</p>
 

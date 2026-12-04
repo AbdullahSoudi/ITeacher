@@ -1,4 +1,5 @@
-import { useState, useEffect } from 'react';
+import { useDialogFocus } from '../../hooks/useDialogFocus.js';
+import { useState, useEffect, useId } from 'react';
 
 export default function CourseForm({
     isOpen,
@@ -65,6 +66,8 @@ export default function CourseForm({
         onSubmit(formData);
     };
 
+    const dialogRef = useDialogFocus(isOpen, onCancel, isLoading);
+    const titleId = useId();
     if (!isOpen) return null;
 
     const isEditMode = !!course;
@@ -74,23 +77,23 @@ export default function CourseForm({
             {/* Overlay */}
             <div
                 className="absolute inset-0 bg-black/30"
-                onClick={onCancel}
+                onClick={isLoading ? undefined : onCancel}
             />
 
             {/* Form */}
-            <div className="relative bg-white rounded-xl shadow-lg p-8 max-w-sm mx-4">
-                <h2 className="text-2xl font-bold text-gray-900 mb-6">
+            <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1} className="relative bg-white rounded-xl shadow-lg p-6 w-full max-w-sm mx-4 max-h-[90dvh] overflow-y-auto">
+                <h2 id={titleId} className="text-2xl font-bold text-gray-900 mb-6">
                     {isEditMode ? 'تعديل كورس' : 'إضافة كورس جديد'}
                 </h2>
 
                 <form onSubmit={handleSubmit} className="space-y-4">
                     <div>
-                        <label className="block text-sm font-medium text-gray-700 mb-1.5">
+                        <label htmlFor={titleId + '-title'} className="block text-sm font-medium text-gray-700 mb-1.5">
                             اسم الكورس
                         </label>
                         <input
                             type="text"
-                            name="title"
+                            id={titleId + '-title'} name="title"
                             value={formData.title}
                             onChange={handleChange}
                             placeholder="أدخل اسم الكورس"
@@ -105,11 +108,11 @@ export default function CourseForm({
                     </div>
 
                     <div>
-                        <label className="block text-sm font-medium text-gray-700 mb-1.5">
+                        <label htmlFor={titleId + '-description'} className="block text-sm font-medium text-gray-700 mb-1.5">
                             الوصف (اختياري)
                         </label>
                         <textarea
-                            name="description"
+                            id={titleId + '-description'} name="description"
                             value={formData.description}
                             onChange={handleChange}
                             placeholder="أدخل وصف الكورس"
@@ -125,14 +128,14 @@ export default function CourseForm({
                         <div className="flex items-center gap-3 p-4 rounded-lg bg-gray-50 border border-gray-200">
                             <input
                                 type="checkbox"
-                                id="is_active"
+                                id={titleId + '-active'}
                                 name="is_active"
                                 checked={formData.is_active}
                                 onChange={handleChange}
                                 disabled={isLoading}
                                 className="cursor-pointer"
                             />
-                            <label htmlFor="is_active" className="text-sm font-medium text-gray-700 cursor-pointer flex-1">
+                            <label htmlFor={titleId + '-active'} className="text-sm font-medium text-gray-700 cursor-pointer flex-1">
                                 الكورس نشط
                             </label>
                         </div>
