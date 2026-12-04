@@ -4,7 +4,7 @@ on:
   push:
     branches: ["main"]
   pull_request:
-    branches: ["main", "fix/p01-security-and-critical-bugs"]
+    branches: ["main", "fix/p01-security-and-critical-bugs", "fix/p02-data-integrity"]
 
 jobs:
   backend:
@@ -46,9 +46,7 @@ jobs:
       - name: Run tests
         run: php artisan test
 
-      # Discovery only until the existing dependency advisories are triaged.
-      - name: Report Composer dependency advisories (non-blocking)
-        continue-on-error: true
+      - name: Enforce Composer dependency audit
         run: composer audit --locked --format=json
 
   concurrency:
@@ -83,7 +81,7 @@ jobs:
       - name: Setup Node
         uses: actions/setup-node@v4
         with:
-          node-version: "20"
+          node-version: "22"
           cache: "npm"
 
       - name: Install npm dependencies
@@ -95,9 +93,7 @@ jobs:
       - name: Build frontend
         run: npm run build
 
-      # Discovery only; known findings must be resolved before deployment.
-      - name: Report npm dependency advisories (non-blocking)
-        continue-on-error: true
+      - name: Enforce npm dependency audit
         run: npm audit --json
 
   browser:
@@ -117,7 +113,7 @@ jobs:
           coverage: none
       - uses: actions/setup-node@v4
         with:
-          node-version: "20"
+          node-version: "22"
           cache: "npm"
       - name: Install application dependencies
         run: |
