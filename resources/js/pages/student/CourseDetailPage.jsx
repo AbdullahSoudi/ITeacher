@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams, useNavigate, Link } from 'react-router-dom';
 import { fetchCourse } from '../../api/student/courses';
 import Toast from '../../components/ui/Toast';
 
@@ -94,7 +94,7 @@ function StudentCourseDetail({ id }) {
                 {progress}%
               </span>
             </div>
-            <div className="w-full bg-gray-200 rounded-full h-2">
+            <div role="progressbar" aria-label="نسبة التقدم" aria-valuemin={0} aria-valuemax={100} aria-valuenow={progress} className="w-full bg-gray-200 rounded-full h-2">
               <div
                 className="bg-blue-600 h-2 rounded-full transition-all duration-300"
                 style={{ width: `${progress}%` }}
@@ -123,10 +123,10 @@ function StudentCourseDetail({ id }) {
         ) : (
           <div className="divide-y divide-gray-200">
             {course.lessons.map((lesson, index) => (
-              <div
+              <Link
                 key={lesson.id}
                 className="p-6 hover:bg-gray-50 transition-colors flex items-center gap-4 cursor-pointer"
-                onClick={() => navigate(`/student/lessons/${lesson.id}`)}
+                to={`/student/lessons/${lesson.id}`}
               >
                 {/* Order Badge */}
                 <div className="flex-shrink-0">
@@ -162,7 +162,7 @@ function StudentCourseDetail({ id }) {
 
                 {/* Arrow */}
                 <div className="text-gray-400 text-xl flex-shrink-0">←</div>
-              </div>
+              </Link>
             ))}
           </div>
         )}

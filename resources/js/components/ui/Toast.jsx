@@ -1,24 +1,30 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 
 export function useToast() {
     const [toasts, setToasts] = useState([]);
+    const nextId = useRef(0);
+    const timers = useRef(new Map());
+    useEffect(() => () => { for (const timer of timers.current.values()) clearTimeout(timer); timers.current.clear(); }, []);
 
-    const show = (message, type = 'success', duration = 3000) => {
-        const id = Date.now();
+    const show = useCallback((message, type = 'success', duration = 3000) => {
+        const id = ++nextId.current;
         setToasts(prev => [...prev, { id, message, type }]);
 
         if (duration > 0) {
-            setTimeout(() => {
+            timers.current.set(id, setTimeout(() => {
+                timers.current.delete(id);
                 setToasts(prev => prev.filter(t => t.id !== id));
-            }, duration);
+            }, duration));
         }
 
         return id;
-    };
+    }, []);
 
-    const remove = (id) => {
+    const remove = useCallback((id) => {
+        clearTimeout(timers.current.get(id));
+        timers.current.delete(id);
         setToasts(prev => prev.filter(t => t.id !== id));
-    };
+    }, []);
 
     return { toasts, show, remove };
 }

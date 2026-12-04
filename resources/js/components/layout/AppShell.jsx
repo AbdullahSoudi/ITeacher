@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useDialogFocus } from '../../hooks/useDialogFocus.js';
+import { useState, useEffect, useRef } from 'react';
 import { Outlet, NavLink, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 
@@ -52,6 +53,16 @@ export default function AppShell() {
     const { user, logout } = useAuth();
     const navigate = useNavigate();
     const [sidebarOpen, setSidebarOpen] = useState(false);
+    const [mobile, setMobile] = useState(() => window.matchMedia('(max-width: 1023px)').matches);
+    const menuButton = useRef(null);
+    const closeMenu = () => { setSidebarOpen(false); requestAnimationFrame(() => menuButton.current?.focus()); };
+    const sidebarRef = useDialogFocus(mobile && sidebarOpen, closeMenu);
+    useEffect(() => {
+        const media = window.matchMedia('(max-width: 1023px)');
+        const change = event => { setMobile(event.matches); if (!event.matches) setSidebarOpen(false); };
+        media.addEventListener('change', change);
+        return () => media.removeEventListener('change', change);
+    }, []);
 
     const navItems = user?.role === 'admin' ? adminNavItems : studentNavItems;
 
@@ -66,12 +77,12 @@ export default function AppShell() {
             {sidebarOpen && (
                 <div
                     className="fixed inset-0 bg-black/30 z-20 lg:hidden"
-                    onClick={() => setSidebarOpen(false)}
+                    onClick={mobile ? closeMenu : undefined}
                 />
             )}
 
             {/* ── Sidebar (fixed, RIGHT) ── */}
-            <aside className={`
+            <aside ref={sidebarRef} id="app-sidebar" tabIndex={-1} inert={mobile && !sidebarOpen} role={mobile && sidebarOpen ? 'dialog' : undefined} aria-modal={mobile && sidebarOpen ? true : undefined} aria-label="القائمة الرئيسية" className={`
                 fixed top-0 right-0 h-full w-64 bg-white border-l border-gray-100 shadow-sm
                 z-30 flex flex-col transition-transform duration-300
                 ${sidebarOpen ? 'translate-x-0' : 'translate-x-full lg:translate-x-0'}
@@ -79,15 +90,16 @@ export default function AppShell() {
                 {/* Brand */}
                 <div className="h-16 flex items-center px-6 border-b border-gray-100 shrink-0">
                     <span className="text-xl font-bold text-indigo-600">ITeacher</span>
+                    {mobile && <button type="button" onClick={closeMenu} className="mr-auto p-2" aria-label="إغلاق القائمة">×</button>}
                 </div>
 
                 {/* Navigation */}
-                <nav className="flex-1 p-3 space-y-0.5 overflow-y-auto">
+                <nav aria-label="التنقل الرئيسي" className="flex-1 p-3 space-y-0.5 overflow-y-auto">
                     {navItems.map((item) => (
                         <NavLink
                             key={item.to}
                             to={item.to}
-                            onClick={() => setSidebarOpen(false)}
+                            onClick={mobile ? closeMenu : undefined}
                             className={({ isActive }) => `
                                 flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium
                                 transition-colors
@@ -123,14 +135,14 @@ export default function AppShell() {
             </aside>
 
             {/* ── Main content area ── */}
-            <div className="lg:mr-64 flex flex-col min-h-screen">
+            <div inert={mobile && sidebarOpen} className="lg:mr-64 flex flex-col min-h-screen">
                 {/* Topbar */}
                 <header className="h-16 bg-white border-b border-gray-100 flex items-center justify-between px-4 lg:px-6 sticky top-0 z-10">
                     {/* Hamburger (mobile only) */}
                     <button
                         className="lg:hidden p-2 rounded-xl hover:bg-gray-100 text-gray-500 transition-colors"
-                        onClick={() => setSidebarOpen(!sidebarOpen)}
-                        aria-label="فتح القائمة"
+                        ref={menuButton} onClick={() => setSidebarOpen(!sidebarOpen)}
+                        aria-expanded={sidebarOpen} aria-controls="app-sidebar" aria-label="فتح القائمة"
                     >
                         <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}

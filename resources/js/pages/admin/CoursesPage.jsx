@@ -1,3 +1,4 @@
+import { useLatestRequest } from '../../hooks/useLatestRequest.js';
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import * as courseApi from '../../api/admin/courses';
@@ -10,6 +11,8 @@ export default function AdminCoursesPage() {
     const navigate = useNavigate();
     const [courses, setCourses] = useState([]);
     const [loading, setLoading] = useState(true);
+    const [loadError, setLoadError] = useState(null);
+    const beginRequest = useLatestRequest();
     const [currentPage, setCurrentPage] = useState(1);
     const [totalPages, setTotalPages] = useState(1);
 
@@ -27,16 +30,26 @@ export default function AdminCoursesPage() {
 
     // Fetch courses
     const fetchData = async (page = 1) => {
+        const current = beginRequest();
         setLoading(true);
+        setLoadError(null);
         try {
-            const response = await courseApi.fetchCourses(page);
+            let response = await courseApi.fetchCourses(page);
+            if (!current()) return;
+            if (page > (response.last_page || 1)) {
+                response = await courseApi.fetchCourses(response.last_page || 1);
+                if (!current()) return;
+            }
             setCourses(response.data || []);
             setCurrentPage(response.current_page || 1);
             setTotalPages(response.last_page || 1);
         } catch (err) {
-            showToast('فشل تحميل الكورسات', 'error');
+            if (current()) {
+                setCourses([]);
+                setLoadError(err.message || 'فشل تحميل الكورسات');
+            }
         } finally {
-            setLoading(false);
+            if (current()) setLoading(false);
         }
     };
 
@@ -132,6 +145,13 @@ export default function AdminCoursesPage() {
             </div>
 
             {/* Loading state */}
+            {!loading && loadError && (
+                <div role="alert" className="rounded-lg border border-red-200 bg-red-50 p-4">
+                    <p className="text-red-800">{loadError}</p>
+                    <button type="button" onClick={() => fetchData(currentPage)} className="mt-2 text-indigo-700 underline">إعادة المحاولة</button>
+                </div>
+            )}
+
             {loading && (
                 <div className="flex justify-center py-12">
                     <div className="text-center">
@@ -142,7 +162,7 @@ export default function AdminCoursesPage() {
             )}
 
             {/* Empty state */}
-            {!loading && courses.length === 0 && (
+            {!loading && !loadError && courses.length === 0 && (
                 <div className="text-center py-12">
                     <div className="text-4xl mb-4">📚</div>
                     <h3 className="text-lg font-semibold text-gray-900 mb-1">لا توجد كورسات</h3>
@@ -151,7 +171,7 @@ export default function AdminCoursesPage() {
             )}
 
             {/* Courses grid */}
-            {!loading && courses.length > 0 && (
+            {!loading && !loadError && courses.length > 0 && (
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                     {courses.map(course => (
                         <div
@@ -226,7 +246,7 @@ export default function AdminCoursesPage() {
             )}
 
             {/* Pagination */}
-            {!loading && courses.length > 0 && totalPages > 1 && (
+            {!loading && !loadError && courses.length > 0 && totalPages > 1 && (
                 <div className="flex items-center justify-center gap-2 py-4">
                     <button
                         onClick={() => {

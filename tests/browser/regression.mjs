@@ -147,6 +147,11 @@ try {
     await visible(modal.getByText(course.title, { exact: true }));
     await modal.getByRole('button', { name: 'إلغاء التسجيل', exact: true }).click();
     const confirmation = adminPage.getByRole('dialog', { name: 'إلغاء تسجيل كورس', exact: true });
+    await visible(confirmation);
+    await adminPage.keyboard.press('Escape');
+    await confirmation.waitFor({ state: 'hidden' });
+    assert.equal(await modal.getByRole('button', { name: 'إلغاء التسجيل', exact: true }).evaluate(el => el === document.activeElement), true);
+    await modal.getByRole('button', { name: 'إلغاء التسجيل', exact: true }).click();
     // Playwright's actionability check fails if this confirmation is covered.
     await confirmation.getByRole('button', { name: 'تأكيد', exact: true }).click();
     await visible(modal.getByText('الكورسات المسجلة (0)', { exact: true }));
@@ -156,6 +161,29 @@ try {
     const enrolled = await adminApi('GET', '/admin/students/' + student.id + '/enrollments');
     assert.deepEqual(enrolled.map(item => item.id), [extra.id]);
     console.log('PASS: revoke confirmation and enrollment from beyond first page');
+
+    await modal.getByRole('button', { name: 'إغلاق', exact: true }).click();
+    await row.getByRole('link', { name: student.name, exact: true }).click();
+    await visible(adminPage.getByRole('heading', { name: student.name, exact: true }));
+    await visible(adminPage.getByText(extra.title, { exact: true }));
+    console.log('PASS: actual student detail replaces placeholder and keyboard confirmation works');
+
+    const mobilePage = await newPage();
+    await mobilePage.setViewportSize({ width: 390, height: 844 });
+    await login(mobilePage, adminEmail, adminPassword, '/admin/dashboard');
+    const hamburger = mobilePage.getByRole('button', { name: 'فتح القائمة' });
+    await visible(hamburger);
+    await hamburger.click();
+    const menu = mobilePage.getByRole('dialog', { name: 'القائمة الرئيسية' });
+    await visible(menu);
+    await mobilePage.keyboard.press('Escape');
+    await menu.waitFor({ state: 'hidden' });
+    await hamburger.click();
+    await menu.getByRole('link', { name: 'الطلاب', exact: true }).click();
+    await mobilePage.waitForURL(base + '/admin/students');
+    await visible(mobilePage.getByRole('row').filter({ hasText: student.name }));
+    assert.equal(await mobilePage.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true);
+    console.log('PASS: mobile navigation opens, closes with Escape and keeps page width');
 
     assert.deepEqual(uncaught, [], 'No uncaught React/browser errors');
     console.log('PASS: browser regression suite');

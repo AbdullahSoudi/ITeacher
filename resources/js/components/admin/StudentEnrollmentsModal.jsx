@@ -1,3 +1,4 @@
+import { useDialogFocus } from '../../hooks/useDialogFocus.js';
 import { useState, useEffect } from 'react';
 import {
   fetchAvailableCourses,
@@ -23,6 +24,8 @@ function EnrollmentPanel({ student, onClose, onEnrollmentChange }) {
   const [loadingEnroll, setLoadingEnroll] = useState(false);
   const [toast, setToast] = useState(null);
   const [confirmDialog, setConfirmDialog] = useState(null);
+
+  const dialogRef = useDialogFocus(true, onClose, loadingEnroll || revoking || Boolean(confirmDialog));
 
   // Load enrollments and available courses
   useEffect(() => {
@@ -126,20 +129,20 @@ function EnrollmentPanel({ student, onClose, onEnrollmentChange }) {
       {/* Overlay */}
       <div
         className="fixed inset-0 bg-black bg-opacity-50 z-40"
-        onClick={onClose}
+        onClick={loadingEnroll || revoking || confirmDialog ? undefined : onClose}
       />
 
       {/* Modal */}
       <div className="fixed inset-0 flex items-center justify-center z-50 p-4">
-        <div role="dialog" aria-modal="true" aria-label="تسجيل الكورسات" className="bg-white rounded-lg shadow-xl w-full max-w-2xl max-h-[90vh] overflow-y-auto">
+        <div ref={dialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-label="تسجيل الكورسات" className="bg-white rounded-lg shadow-xl w-full max-w-2xl max-h-[90vh] overflow-y-auto">
           {/* Header */}
           <div className="sticky top-0 bg-white border-b border-gray-200 p-6 flex justify-between items-center">
             <h2 className="text-2xl font-bold text-gray-900 text-right">
               تسجيل الكورسات - {student?.name}
             </h2>
             <button
-              onClick={onClose}
-              className="text-gray-500 hover:text-gray-700 text-2xl"
+              onClick={loadingEnroll || revoking || confirmDialog ? undefined : onClose}
+              aria-label="إغلاق التسجيل" className="text-gray-500 hover:text-gray-700 text-2xl"
             >
               ✕
             </button>
@@ -247,7 +250,7 @@ function EnrollmentPanel({ student, onClose, onEnrollmentChange }) {
           {/* Footer */}
           <div className="sticky bottom-0 bg-gray-50 border-t border-gray-200 p-6 flex justify-end gap-3">
             <button
-              onClick={onClose}
+              onClick={loadingEnroll || revoking || confirmDialog ? undefined : onClose}
               className="px-6 py-2 text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 font-medium"
             >
               إغلاق
