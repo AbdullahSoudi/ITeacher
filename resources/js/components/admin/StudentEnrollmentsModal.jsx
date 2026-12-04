@@ -1,3 +1,4 @@
+import { isDemoMode } from '../../utils/demo.js';
 import { useDialogFocus } from '../../hooks/useDialogFocus.js';
 import { useState, useEffect } from 'react';
 import {
@@ -235,7 +236,7 @@ function EnrollmentPanel({ student, onClose, onEnrollmentChange }) {
                       {/* Bulk Enroll Button */}
                       <button
                         onClick={handleEnrollCourses}
-                        disabled={selectedCourseIds.length === 0 || loadingEnroll}
+                        disabled={selectedCourseIds.length === 0 || loadingEnroll || isDemoMode()}
                         className="w-full py-2 px-4 bg-blue-600 text-white rounded-lg font-medium hover:bg-blue-700 disabled:bg-gray-400 disabled:cursor-not-allowed transition-colors text-right"
                       >
                         {loadingEnroll ? 'جاري التسجيل...' : `تسجيل (${selectedCourseIds.length})`}

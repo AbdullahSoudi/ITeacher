@@ -4,9 +4,17 @@
 
 ITeacher brings student accounts, course enrollment, video lessons and progress tracking into a single Arabic, right-to-left web application. Teachers manage their classes through an admin dashboard, while students access only their assigned active courses.
 
-[Features](#features) · [Architecture](#architecture) · [Getting started](#getting-started) · [API](#api-overview) · [Testing](#testing-and-quality-gates) · [Deployment](#deployment)
+[**Live Demo — try it now**](https://iteacher-demo-demo.up.railway.app/) · [Features](#features) · [Architecture](#architecture) · [Getting started](#getting-started) · [API](#api-overview) · [Testing](#testing-and-quality-gates) · [Deployment](#deployment)
 
 > **Release status:** The integrated remediation branch has passed automated verification. See the [verified CI run](https://github.com/AbdullahSoudi/ITeacher/actions/runs/47416004074) for commit `925f58c` and the [release acceptance record](docs/REMEDIATION-STATUS.md). This is a release candidate, not a deployed production service.
+
+## Live demo
+
+**[Open ITeacher on Railway](https://iteacher-demo-demo.up.railway.app/)** — choose Teacher or Student, no credentials needed.
+
+The public showcase runs the real Laravel API and React interface with fictional SQLite data. It intentionally disables domain writes (including password resets, enrollment changes and progress updates) on the server. The full application supports these actions locally with authorized accounts. The demo can sleep between visits; its first request may take longer, and availability is subject to the hosting plan.
+
+See [demo design and safety](docs/DEMO.md).
 
 ## Features
 
@@ -138,7 +146,7 @@ cd ITeacher
 While the remediation PRs are still open, switch to the integrated candidate to use the implementation described here:
 
 ```bash
-git switch feat/p07-session-and-release-hardening
+git switch demo/railway-portfolio
 composer install
 npm ci
 ```
