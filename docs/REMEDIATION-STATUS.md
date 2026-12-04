@@ -10,9 +10,13 @@
 | P04 architecture and learning queries | #4 | CI 47414134548 |
 | P05 frontend state and accessibility | #5 | CI 47414438777 |
 | P06 projections and lookup indexes | #6 | CI 47414727700 |
-| P07 secure sessions and production safeguards | #7 | Full final CI required |
+| P07 secure sessions and production safeguards | #7 | [CI 47416004074](https://github.com/AbdullahSoudi/ITeacher/actions/runs/47416004074) |
 
 The changes are stacked in this order, not merged into main. Earlier stages have passed their isolated CI, but the last branch is the integrated release candidate. Use the final branch for cumulative verification; do not treat the intermediate P01/P02 branches as release candidates because they intentionally predate security dependency updates. Review and merge sequentially only after owner approval (or explicitly approve a single cumulative PR). Do not squash an earlier stacked branch without reviewing how its descendants will be retargeted/rebased.
+
+## Integrated verification
+
+Commit `925f58c` passed all four CI jobs: 55 backend tests (195 assertions), 35 frontend tests, nine Chromium scenarios, 56 concurrent HTTP requests, both dependency audits, production preflight and disposable SQLite backup/restore. This records the verified application snapshot; later documentation-only edits do not constitute new test evidence until their own CI runs complete.
 
 ## Remaining environment-dependent requirements
 
