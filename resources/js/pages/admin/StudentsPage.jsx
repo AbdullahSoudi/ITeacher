@@ -354,7 +354,10 @@ export default function StudentsPage() {
                 student={credentialsData.student}
                 password={credentialsData.password}
                 isPasswordReset={credentialsData.isReset}
-                onClose={() => setCredentialsOpen(false)}
+                onClose={() => {
+                    setCredentialsOpen(false);
+                    setCredentialsData({ student: null, password: null, isReset: false });
+                }}
             />
 
             <StudentEnrollmentsModal

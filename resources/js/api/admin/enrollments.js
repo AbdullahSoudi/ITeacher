@@ -1,10 +1,18 @@
 // API for admin enrollment operations
-import { apiRequest } from '../client';
+import { apiRequest } from '../client.js';
 
-// Fetch all courses for enrollment purposes (page 1)
+// Fetch every page of the course list for enrollment.
 export const fetchAvailableCourses = async () => {
-    const data = await apiRequest('GET', '/admin/courses?page=1');
-    return data.data || [];
+    const courses = [];
+    let page = 1;
+    let lastPage = 1;
+    do {
+        const data = await apiRequest('GET', `/admin/courses?page=${page}`);
+        courses.push(...(data.data || []));
+        lastPage = data.last_page ?? 1;
+        page += 1;
+    } while (page <= lastPage);
+    return courses;
 };
 
 // Fetch enrollments for a specific student — backend returns course objects

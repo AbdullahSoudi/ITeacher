@@ -24,7 +24,7 @@ class LessonController extends Controller
             'title'       => $request->input('title'),
             'youtube_url' => $request->input('youtube_url'),
             'description' => $request->input('description'),
-            'order'       => $request->input('order', $maxOrder + 1),
+            'order'       => $request->input('order') ?? ($maxOrder + 1),
         ]);
 
         return response()->json($lesson, 201);

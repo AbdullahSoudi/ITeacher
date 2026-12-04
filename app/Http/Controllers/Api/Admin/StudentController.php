@@ -8,6 +8,7 @@ use App\Http\Requests\Admin\UpdateStudentRequest;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 
@@ -50,7 +51,7 @@ class StudentController extends Controller
         return response()->json([
             'student'            => $student,
             'generated_password' => $plainPassword,
-        ], 201);
+        ], 201)->header('Cache-Control', 'no-store, private');
     }
 
     public function show(User $student): JsonResponse
@@ -67,7 +68,13 @@ class StudentController extends Controller
     {
         abort_if($student->role !== 'student', 404);
 
-        $student->update($request->only('name', 'phone', 'is_active'));
+        DB::transaction(function () use ($student, $request) {
+            $student->update($request->validated());
+
+            if (! $student->is_active) {
+                $student->tokens()->delete();
+            }
+        });
 
         return response()->json($student);
     }
@@ -76,7 +83,10 @@ class StudentController extends Controller
     {
         abort_if($student->role !== 'student', 404);
 
-        $student->delete();
+        DB::transaction(function () use ($student) {
+            $student->tokens()->delete();
+            $student->delete();
+        });
 
         return response()->json(null, 204);
     }
@@ -86,8 +96,12 @@ class StudentController extends Controller
         abort_if($student->role !== 'student', 404);
 
         $plainPassword = Str::random(10);
-        $student->update(['password' => Hash::make($plainPassword)]);
+        DB::transaction(function () use ($student, $plainPassword) {
+            $student->update(['password' => Hash::make($plainPassword)]);
+            $student->tokens()->delete();
+        });
 
-        return response()->json(['generated_password' => $plainPassword]);
+        return response()->json(['generated_password' => $plainPassword])
+            ->header('Cache-Control', 'no-store, private');
     }
 }

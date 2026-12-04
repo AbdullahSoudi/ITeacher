@@ -13,7 +13,7 @@ class UpdateLessonRequest extends FormRequest
     {
         return [
             'title'       => ['required', 'string', 'max:200'],
-            'youtube_url' => ['required', 'string', new ValidYouTubeUrl()],
+            'youtube_url' => ['bail', 'required', 'string', 'max:2048', new ValidYouTubeUrl()],
             'description' => ['nullable', 'string'],
             'order'       => ['required', 'integer', 'min:1'],
         ];

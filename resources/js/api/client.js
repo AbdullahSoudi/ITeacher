@@ -1,21 +1,6 @@
-// Shared API fetch wrapper
-// Base: /api — all callers pass the full path from /api onward (e.g. /admin/courses)
+import { getStoredToken, invalidateSession } from './session.js';
 
 const API_BASE = '/api';
-const STORAGE_KEY = 'iteacher_auth';
-
-function getToken() {
-    try {
-        const auth = localStorage.getItem(STORAGE_KEY);
-        return auth ? JSON.parse(auth).token : null;
-    } catch {
-        return null;
-    }
-}
-
-function clearToken() {
-    localStorage.removeItem(STORAGE_KEY);
-}
 
 export async function apiRequest(method, endpoint, body = null) {
     const headers = {
@@ -23,41 +8,48 @@ export async function apiRequest(method, endpoint, body = null) {
         'Accept': 'application/json',
     };
 
-    const token = getToken();
-    if (token) {
-        headers['Authorization'] = `Bearer ${token}`;
-    }
+    // Logging in never depends on a previous session.
+    const token = endpoint === '/auth/login' ? null : getStoredToken();
+    if (token) headers.Authorization = `Bearer ${token}`;
 
     const options = { method, headers };
-
-    if (body && (method === 'POST' || method === 'PUT')) {
+    if (body !== null && ['POST', 'PUT', 'PATCH'].includes(method)) {
         options.body = JSON.stringify(body);
     }
 
-    const response = await fetch(`${API_BASE}${endpoint}`, options);
-
-    if (response.status === 401) {
-        clearToken();
-        const error = new Error('Unauthorized');
-        error.status = 401;
-        error.data = null;
-        throw error;
+    let response;
+    try {
+        response = await fetch(`${API_BASE}${endpoint}`, options);
+    } catch {
+        throw new Error('تعذر الاتصال بالخادم. تحقق من اتصالك وحاول مجدداً.');
     }
 
     if (!response.ok) {
-        const error = new Error('API request failed');
-        error.status = response.status;
+        let data = null;
         try {
-            error.data = await response.json();
+            data = await response.json();
         } catch {
-            error.data = null;
+            // Non-JSON failures still retain their HTTP status.
         }
+
+        const inactive = response.status === 403 && data?.code === 'ACCOUNT_INACTIVE';
+        if (response.status === 401 || inactive) {
+            invalidateSession(token, inactive ? 'inactive' : 'unauthorized');
+        }
+
+        const messages = {
+            401: 'انتهت الجلسة. سجل الدخول مجدداً.',
+            403: 'غير مصرح لك بتنفيذ هذا الإجراء.',
+            404: 'العنصر المطلوب غير موجود.',
+            422: 'تحقق من البيانات المدخلة.',
+            429: 'محاولات كثيرة. حاول بعد قليل.',
+        };
+        const fallback = messages[response.status] || 'تعذر تنفيذ الطلب. حاول مجدداً.';
+        const error = new Error(response.status >= 500 ? fallback : (typeof data?.message === 'string' ? data.message : fallback));
+        error.status = response.status;
+        error.data = response.status >= 500 ? null : data;
         throw error;
     }
 
-    if (response.status === 204) {
-        return null;
-    }
-
-    return response.json();
+    return response.status === 204 ? null : response.json();
 }

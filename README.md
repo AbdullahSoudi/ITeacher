@@ -14,7 +14,7 @@ A private LMS (Learning Management System) for a single teacher to manage studen
 | Styling | Tailwind CSS v4 |
 | Database | SQLite |
 | Build | Vite 7, laravel-vite-plugin |
-| Runtime | PHP 8.2+ |
+| Runtime | PHP 8.4+ |
 
 ---
 
@@ -114,10 +114,10 @@ On logout the backend deletes the token (`204 No Content`) and the frontend clea
 
 On `401` the API client clears the stored token automatically.
 
-Tokens do not expire (Sanctum `expiration: null`).
+Bearer tokens expire 720 minutes (12 hours) after issuance. Disabling or deleting a student, or resetting a student's password, revokes all of that student's tokens. Protected routes also reject inactive accounts on every request.
 
 Route protection is enforced on two levels:
-- **Backend** — `auth:sanctum` + `admin` or `student` middleware on every protected route
+- **Backend** — `auth:sanctum` + `active` + `admin` or `student` middleware on every protected route
 - **Frontend** — `ProtectedRoute` component checks `user.role`; wrong role renders `AccessDeniedPage`
 
 ---
@@ -237,7 +237,7 @@ POST   /api/student/lessons/{lesson}/complete  Mark lesson complete (idempotent)
 
 ## Local Setup
 
-**Prerequisites:** PHP 8.2+, Composer, Node.js 18+, a local web server (Laravel Herd, Valet, or `php artisan serve`).
+**Prerequisites:** PHP 8.4+, Composer, Node.js 20.19+ or 22.12+, a local web server (Laravel Herd, Valet, or `php artisan serve`).
 
 ```bash
 # 1. Install PHP dependencies
@@ -262,7 +262,7 @@ SESSION_DRIVER=file
 CACHE_STORE=file
 
 ADMIN_EMAIL=admin@iteacher.test
-ADMIN_PASSWORD=YourSecurePassword
+ADMIN_PASSWORD= # set your own strong password before seeding
 ```
 
 ```bash
@@ -300,16 +300,7 @@ composer dev
 
 ## Default Credentials
 
-The admin account is created by `AdminSeeder` using the values in `.env`. No credentials are hardcoded in the codebase.
-
-For a default local setup using the example values:
-
-| Field | Value |
-|---|---|
-| Login identifier | `admin@iteacher.test` |
-| Password | `Admin@123456` |
-
-Change `ADMIN_EMAIL` and `ADMIN_PASSWORD` in `.env` before sharing the project or deploying.
+The admin account is created by `AdminSeeder` using the values in `.env`. Set a unique `ADMIN_EMAIL` and strong `ADMIN_PASSWORD` before seeding. Do not use credentials from old examples, and rotate any credentials previously committed to Git.
 
 ---
 
@@ -345,7 +336,7 @@ Generic components (Button, Card, Badge, Toast, ConfirmDialog, EmptyState, Loadi
 - No payment or subscription system.
 - No public student registration — the admin creates all student accounts.
 - Single admin account only.
-- Sanctum tokens never expire; there is no refresh token mechanism.
+- Bearer tokens expire after 12 hours; there is no refresh token mechanism. Browser storage is a remaining security-hardening item.
 - Lessons support YouTube URLs only — no file uploads or other video providers.
 - No email notifications (mailer is set to `log` driver).
 - No student-facing search or filtering.
@@ -381,3 +372,11 @@ Ensure `node_modules` is present (`npm install`), then run `npm run build`. The 
 - Confirm the student's `is_active` is `true` (the admin can toggle this on the student detail page).
 - The login identifier for students is the `student_code` (e.g. `STU-0001`), not an email address.
 - The initial password is displayed once at creation and once on password reset — it is not stored in plain text and cannot be retrieved after closing the modal.
+
+## Automated regression checks
+
+- `php artisan test`: backend feature and unit tests (SQLite test database).
+- `npm test`: frontend API and utility contract tests using the Node test runner.
+- `npm run build`: production frontend build.
+- The Browser / Chromium CI job installs pinned Playwright tooling in an isolated directory and exercises the built SPA against an ephemeral SQLite database. It creates synthetic accounts and lessons through the API. It blocks external requests, so the video test checks the iframe URL and UI, not actual YouTube playback. Never run the browser fixture against a real database; the script creates courses, students and enrollments and changes their state.
+- The browser CI runner is pinned to Ubuntu 24.04 for compatibility with Playwright 1.58.2. Composer and npm dependency audit reports are currently informational, not release approval; unresolved security advisories must be triaged before production deployment.
