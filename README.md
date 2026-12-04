@@ -16,6 +16,16 @@ The public showcase runs the real Laravel API and React interface with fictional
 
 See [demo design and safety](docs/DEMO.md).
 
+## Application preview
+
+Real Chromium screenshots of the [deployed demo](https://iteacher-demo-demo.up.railway.app/) with fictional data, captured in [live verification run 47421268717](https://github.com/AbdullahSoudi/ITeacher/actions/runs/47421268717).
+
+![ITeacher welcome page and one-click role selection](docs/screenshots/01-welcome.jpg)
+
+| Teacher dashboard | Student courses |
+| --- | --- |
+| ![Teacher dashboard with real database metrics](docs/screenshots/02-teacher-dashboard.jpg) | ![Student course catalog and progress tracking](docs/screenshots/05-student-courses.jpg) |
+
 ## Engineering highlights
 
 | Area | Implementation |

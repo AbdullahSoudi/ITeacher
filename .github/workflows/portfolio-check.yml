@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: ["demo/railway-portfolio"]
-    paths: ["docs/portfolio-verification.md"]
+    paths: ["docs/portfolio-recheck.txt"]
 permissions:
   contents: read
 jobs:
