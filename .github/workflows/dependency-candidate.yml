@@ -1,0 +1,61 @@
+name: Dependency remediation candidate
+
+# Temporary resolver workflow, restricted to the same-repository stacked draft.
+on:
+  pull_request:
+    branches: ["fix/p02-data-integrity"]
+
+permissions:
+  contents: read
+
+jobs:
+  composer:
+    if: github.head_ref == 'fix/p03-dependency-security' && github.event.pull_request.head.repo.full_name == github.repository
+    name: Resolve Composer candidate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.4"
+          extensions: pdo, pdo_sqlite, sqlite3
+          coverage: none
+      - name: Resolve targeted security updates within existing constraints
+        run: |
+          composer update guzzlehttp/guzzle guzzlehttp/psr7 laravel/framework league/commonmark league/flysystem symfony/http-foundation symfony/http-kernel symfony/mailer symfony/mime symfony/polyfill-intl-idn symfony/routing symfony/yaml --with-all-dependencies --minimal-changes --no-interaction --no-install --no-scripts --no-plugins
+          composer validate --no-check-publish
+      - name: Audit proposed lockfile
+        id: audit
+        continue-on-error: true
+        run: composer audit --locked --format=json
+      - name: Export candidate as public lockfile data only
+        run: python3 tests/dependency/export-candidate.py composer.json composer.lock
+
+  npm:
+    if: github.head_ref == 'fix/p03-dependency-security' && github.event.pull_request.head.repo.full_name == github.repository
+    name: Resolve npm candidate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Resolve compatible security updates without force
+        run: |
+          set +e
+          npm audit fix --package-lock-only --ignore-scripts --no-fund
+          result=$?
+          set -e
+          echo "npm audit fix exit status: $result"
+          npm ci --ignore-scripts --no-audit --no-fund
+      - name: Audit proposed lockfile
+        continue-on-error: true
+        run: npm audit --json
+      - name: Export candidate as public lockfile data only
+        run: python3 tests/dependency/export-candidate.py package.json package-lock.json
