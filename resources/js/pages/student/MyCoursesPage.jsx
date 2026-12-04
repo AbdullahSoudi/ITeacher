@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { fetchMyCourses } from '../../api/student/courses';
 import Toast from '../../components/ui/Toast';
+import { courseProgress } from '../../utils/progress.js';
 
 export default function MyCoursesPage() {
   const [courses, setCourses] = useState([]);
@@ -27,12 +28,6 @@ export default function MyCoursesPage() {
 
     loadCourses();
   }, []);
-
-  const calculateProgress = (course) => {
-    const total = course.progress?.total ?? course.lessons_count ?? 0;
-    const completed = course.progress?.completed ?? 0;
-    return total > 0 ? Math.min(100, Math.round((completed / total) * 100)) : 0;
-  };
 
   return (
     <div className="container mx-auto px-4 py-8">
@@ -65,9 +60,7 @@ export default function MyCoursesPage() {
       {!loading && courses.length > 0 && (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {courses.map(course => {
-            const progress = calculateProgress(course);
-            const lessonsCount = course.progress?.total ?? course.lessons_count ?? 0;
-            const completedCount = course.progress?.completed ?? 0;
+            const { progress, lessonsCount, completedCount } = courseProgress(course);
 
             return (
               <div

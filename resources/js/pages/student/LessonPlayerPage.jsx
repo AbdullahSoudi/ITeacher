@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { fetchLesson, extractYouTubeVideoId } from '../../api/student/lessons';
+import { fetchLesson } from '../../api/student/lessons';
 import { markLessonComplete } from '../../api/student/progress';
 import Toast from '../../components/ui/Toast';
 
@@ -92,7 +92,7 @@ export default function LessonPlayerPage() {
     );
   }
 
-  const videoId = extractYouTubeVideoId(lesson.youtube_url);
+  const videoId = lesson.youtube_video_id;
 
   return (
     <div className="container mx-auto px-4 py-8">

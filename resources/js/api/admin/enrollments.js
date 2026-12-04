@@ -1,5 +1,5 @@
 // API for admin enrollment operations
-import { apiRequest } from '../client';
+import { apiRequest } from '../client.js';
 
 // Fetch every page of the course list for enrollment.
 export const fetchAvailableCourses = async () => {

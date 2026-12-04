@@ -1,5 +1,6 @@
 // API for admin lesson CRUD operations
-import { apiRequest } from '../client';
+import { apiRequest } from '../client.js';
+import { extractYouTubeVideoId } from '../../utils/youtube.js';
 
 /**
  * Get lessons for a course
@@ -44,10 +45,7 @@ export async function deleteLesson(id) {
  * Returns true if URL matches YouTube patterns
  */
 export function validateYouTubeUrl(url) {
-    if (!url) return false;
-    
-    const youtubeRegex = /^https?:\/\/(www\.)?(youtube\.com\/(watch\?.*v=|embed\/|shorts\/)|youtu\.be\/)[a-zA-Z0-9_\-]+/;
-    return youtubeRegex.test(url);
+    return extractYouTubeVideoId(url) !== null;
 }
 
 export default {

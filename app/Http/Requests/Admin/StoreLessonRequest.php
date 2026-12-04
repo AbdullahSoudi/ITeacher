@@ -13,7 +13,7 @@ class StoreLessonRequest extends FormRequest
     {
         return [
             'title'       => ['required', 'string', 'max:200'],
-            'youtube_url' => ['required', 'string', new ValidYouTubeUrl()],
+            'youtube_url' => ['bail', 'required', 'string', 'max:2048', new ValidYouTubeUrl()],
             'description' => ['nullable', 'string'],
             'order'       => ['nullable', 'integer', 'min:1'],
         ];

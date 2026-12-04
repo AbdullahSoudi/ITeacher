@@ -4,7 +4,7 @@ import { useAuth } from '../../context/AuthContext';
 import Button from '../../components/ui/Button';
 
 export default function LoginPage() {
-    const { user, loading, error, login } = useAuth();
+    const { user, loading, error, login, verificationFailed, verifySession } = useAuth();
     const navigate = useNavigate();
     const [identifier, setIdentifier] = useState('');
     const [password, setPassword]     = useState('');
@@ -49,9 +49,16 @@ export default function LoginPage() {
                     <h2 className="text-xl font-bold text-gray-900 mb-6">تسجيل الدخول</h2>
 
                     {displayError && (
-                        <div className="mb-4 p-3 rounded-lg bg-red-50 border border-red-200 text-sm text-red-700">
+                        <div role="alert" className="mb-4 p-3 rounded-lg bg-red-50 border border-red-200 text-sm text-red-700">
                             {displayError}
                         </div>
+                    )}
+
+                    {verificationFailed && (
+                        <button type="button" disabled={loading} className="mb-4 text-sm text-indigo-700 underline"
+                            onClick={() => { setLocalError(''); verifySession(); }}>
+                            إعادة التحقق من الجلسة
+                        </button>
                     )}
 
                     <form onSubmit={handleSubmit} className="space-y-4">

@@ -33,7 +33,8 @@ class AccountSecurityTest extends TestCase
         $student = User::factory()->student('STU-0001')->create(['is_active' => false]);
         $token = $student->createToken('test')->plainTextToken;
 
-        $this->withToken($token)->getJson('/api/auth/me')->assertForbidden();
+        $this->withToken($token)->getJson('/api/auth/me')->assertForbidden()
+            ->assertJsonPath('code', 'ACCOUNT_INACTIVE');
     }
 
     public function test_disabled_student_cannot_login(): void
