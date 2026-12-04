@@ -12,14 +12,14 @@ use App\Http\Controllers\Api\Student\ProgressController;
 use Illuminate\Support\Facades\Route;
 
 // ─── Auth ────────────────────────────────────────────────────────────────────
-Route::post('/auth/login', [AuthController::class, 'login'])->middleware('throttle:5,1');
+Route::post('/auth/login', [AuthController::class, 'login'])->middleware('throttle:login');
 Route::middleware('auth:sanctum')->group(function () {
     Route::post('/auth/logout', [AuthController::class, 'logout']);
-    Route::get('/auth/me',     [AuthController::class, 'me']);
+    Route::get('/auth/me',     [AuthController::class, 'me'])->middleware('active');
 });
 
 // ─── Admin ────────────────────────────────────────────────────────────────────
-Route::middleware(['auth:sanctum', 'admin'])->prefix('admin')->group(function () {
+Route::middleware(['auth:sanctum', 'active', 'admin'])->prefix('admin')->group(function () {
 
     Route::get('/dashboard', [DashboardController::class, 'index']);
 
@@ -38,6 +38,7 @@ Route::middleware(['auth:sanctum', 'admin'])->prefix('admin')->group(function ()
 
     // Courses
     Route::get('/courses',                          [AdminCourseController::class, 'index']);
+    Route::get('/courses/options',                  [AdminCourseController::class, 'options']);
     Route::post('/courses',                         [AdminCourseController::class, 'store']);
     Route::get('/courses/{course}',                 [AdminCourseController::class, 'show']);
     Route::put('/courses/{course}',                 [AdminCourseController::class, 'update']);
@@ -52,7 +53,7 @@ Route::middleware(['auth:sanctum', 'admin'])->prefix('admin')->group(function ()
 });
 
 // ─── Student ──────────────────────────────────────────────────────────────────
-Route::middleware(['auth:sanctum', 'student'])->prefix('student')->group(function () {
+Route::middleware(['auth:sanctum', 'active', 'student'])->prefix('student')->group(function () {
     Route::get('/courses',          [StudentCourseController::class, 'index']);
     Route::get('/courses/{course}', [StudentCourseController::class, 'show']);
     Route::get('/lessons/{lesson}', [StudentLessonController::class, 'show']);

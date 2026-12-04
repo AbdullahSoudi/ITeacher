@@ -1,3 +1,5 @@
+import { useLatestRequest } from '../../hooks/useLatestRequest.js';
+import { extractYouTubeVideoId } from '../../utils/youtube.js';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import { useState, useEffect } from 'react';
 import * as courseApi from '../../api/admin/courses';
@@ -10,6 +12,10 @@ import LessonForm from '../../components/admin/LessonForm';
 
 export default function AdminCourseDetailPage() {
     const { id } = useParams();
+    return <AdminCourseDetail key={id} id={id} />;
+}
+
+function AdminCourseDetail({ id }) {
     const navigate = useNavigate();
 
     // State
@@ -17,6 +23,8 @@ export default function AdminCourseDetailPage() {
     const [lessons, setLessons] = useState([]);
     const [enrolledStudents, setEnrolledStudents] = useState([]);
     const [loading, setLoading] = useState(true);
+    const [loadError, setLoadError] = useState(null);
+    const beginRequest = useLatestRequest();
 
     // Modal states
     const [courseFormOpen, setCourseFormOpen] = useState(false);
@@ -34,20 +42,26 @@ export default function AdminCourseDetailPage() {
 
     // Fetch course (lessons embedded) + enrolled students
     const fetchData = async () => {
+        const current = beginRequest();
         setLoading(true);
+        setLoadError(null);
         try {
-            // fetchCourse already loads lessons (ordered by `order`) in the response
-            const courseData = await courseApi.fetchCourse(id);
+            const [courseData, students] = await Promise.all([
+                courseApi.fetchCourse(id), courseApi.fetchCourseStudents(id),
+            ]);
+            if (!current()) return;
             setCourse(courseData);
             setLessons(courseData.lessons || []);
-
-            // Fetch enrolled students for this course
-            const students = await courseApi.fetchCourseStudents(id);
             setEnrolledStudents(students || []);
         } catch (err) {
-            showToast('فشل تحميل الكورس', 'error');
+            if (current()) {
+                setCourse(null);
+                setLessons([]);
+                setEnrolledStudents([]);
+                setLoadError(err.message || 'فشل تحميل الكورس');
+            }
         } finally {
-            setLoading(false);
+            if (current()) setLoading(false);
         }
     };
 
@@ -189,7 +203,8 @@ export default function AdminCourseDetailPage() {
     if (!course) {
         return (
             <div className="text-center py-12">
-                <h2 className="text-lg font-bold text-gray-900">لم يتم العثور على الكورس</h2>
+                <h2 role="alert" className="text-lg font-bold text-gray-900">{loadError || 'لم يتم العثور على الكورس'}</h2>
+                <button type="button" onClick={fetchData} className="block mx-auto mt-3 text-indigo-700 underline">إعادة المحاولة</button>
                 <Link to="/admin/courses" className="text-indigo-600 hover:underline mt-2 inline-block">
                     العودة للكورسات
                 </Link>
@@ -293,7 +308,7 @@ export default function AdminCourseDetailPage() {
                                             {lesson.description || 'بدون وصف'}
                                         </p>
                                         <a
-                                            href={lesson.youtube_url}
+                                            href={extractYouTubeVideoId(lesson.youtube_url) ? `https://www.youtube.com/watch?v=${extractYouTubeVideoId(lesson.youtube_url)}` : undefined}
                                             target="_blank"
                                             rel="noopener noreferrer"
                                             className="text-xs text-indigo-600 hover:underline mt-2 inline-block"

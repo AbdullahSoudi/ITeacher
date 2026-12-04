@@ -26,6 +26,7 @@ class User extends Authenticatable
 
     protected $hidden = [
         'password',
+        'auth_version',
     ];
 
     protected function casts(): array
@@ -33,6 +34,7 @@ class User extends Authenticatable
         return [
             'password'  => 'hashed',
             'is_active' => 'boolean',
+            'auth_version' => 'integer',
         ];
     }
 

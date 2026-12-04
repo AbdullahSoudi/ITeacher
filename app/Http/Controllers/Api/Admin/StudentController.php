@@ -2,22 +2,23 @@
 
 namespace App\Http\Controllers\Api\Admin;
 
+use App\Actions\Admin\StudentAccounts;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\StoreStudentRequest;
 use App\Http\Requests\Admin\UpdateStudentRequest;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Str;
 
 class StudentController extends Controller
 {
+    public function __construct(private StudentAccounts $accounts) {}
+
     public function index(Request $request): JsonResponse
     {
         $query = User::students()
-            ->withCount('enrollments')
-            ->latest();
+            ->withCount(['enrollments' => fn ($query) => $query->whereHas('course')])
+            ->latest()->orderByDesc('id');
 
         if ($request->filled('search')) {
             $search = $request->input('search');
@@ -33,32 +34,16 @@ class StudentController extends Controller
 
     public function store(StoreStudentRequest $request): JsonResponse
     {
-        $count = User::students()->withTrashed()->count() + 1;
-        $code  = 'STU-' . str_pad($count, 4, '0', STR_PAD_LEFT);
-
-        $plainPassword = Str::random(10);
-
-        $student = User::create([
-            'name'         => $request->input('name'),
-            'phone'        => $request->input('phone'),
-            'role'         => 'student',
-            'student_code' => $code,
-            'password'     => Hash::make($plainPassword),
-            'is_active'    => true,
-        ]);
-
-        return response()->json([
-            'student'            => $student,
-            'generated_password' => $plainPassword,
-        ], 201);
+        return response()->json($this->accounts->create($request->validated()), 201)
+            ->header('Cache-Control', 'no-store, private');
     }
 
     public function show(User $student): JsonResponse
     {
         abort_if($student->role !== 'student', 404);
 
-        $student->loadCount('enrollments');
-        $student->load('enrollments.course:id,title,is_active');
+        $student->loadCount(['enrollments' => fn ($query) => $query->whereHas('course')]);
+        $student->load(['enrollments' => fn ($query) => $query->whereHas('course')->with('course:id,title,is_active')]);
 
         return response()->json($student);
     }
@@ -66,28 +51,20 @@ class StudentController extends Controller
     public function update(UpdateStudentRequest $request, User $student): JsonResponse
     {
         abort_if($student->role !== 'student', 404);
-
-        $student->update($request->only('name', 'phone', 'is_active'));
-
-        return response()->json($student);
+        return response()->json($this->accounts->update($student, $request->validated()));
     }
 
     public function destroy(User $student): JsonResponse
     {
         abort_if($student->role !== 'student', 404);
-
-        $student->delete();
-
+        $this->accounts->delete($student);
         return response()->json(null, 204);
     }
 
     public function resetPassword(User $student): JsonResponse
     {
         abort_if($student->role !== 'student', 404);
-
-        $plainPassword = Str::random(10);
-        $student->update(['password' => Hash::make($plainPassword)]);
-
-        return response()->json(['generated_password' => $plainPassword]);
+        return response()->json(['generated_password' => $this->accounts->resetPassword($student)])
+            ->header('Cache-Control', 'no-store, private');
     }
 }

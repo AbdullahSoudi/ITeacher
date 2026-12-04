@@ -1,38 +1,42 @@
+import { isDemoMode } from '../../utils/demo.js';
 import { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { fetchLesson, extractYouTubeVideoId } from '../../api/student/lessons';
+import { fetchLesson } from '../../api/student/lessons';
 import { markLessonComplete } from '../../api/student/progress';
 import Toast from '../../components/ui/Toast';
 
 export default function LessonPlayerPage() {
   const { id } = useParams();
+  return <LessonPlayer key={id} id={id} />;
+}
+
+function LessonPlayer({ id }) {
   const navigate = useNavigate();
   const [lesson, setLesson] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(null);
+  const [attempt, setAttempt] = useState(0);
   const [marking, setMarking] = useState(false);
   const [toast, setToast] = useState(null);
 
   useEffect(() => {
-    const loadLesson = async () => {
-      setLoading(true);
-      try {
-        const data = await fetchLesson(id);
-        setLesson(data);
-      } catch (error) {
-        setToast({
-          type: 'error',
-          message: error.message || 'فشل تحميل الدرس'
-        });
-      } finally {
-        setLoading(false);
-      }
-    };
+    let active = true;
+    setLoading(true);
+    setLoadError(null);
+    setLesson(null);
 
-    loadLesson();
-  }, [id]);
+    fetchLesson(id)
+      .then(data => { if (active) setLesson(data); })
+      .catch(error => {
+        if (active) setLoadError(error.message || 'فشل تحميل الدرس');
+      })
+      .finally(() => { if (active) setLoading(false); });
+
+    return () => { active = false; };
+  }, [id, attempt]);
 
   const handleMarkComplete = async () => {
-    if (lesson?.is_completed) return;
+    if (!lesson || lesson.is_completed || marking || isDemoMode()) return;
 
     setMarking(true);
     try {
@@ -54,8 +58,8 @@ export default function LessonPlayerPage() {
   };
 
   const navigateToPrevious = () => {
-    if (lesson?.previous_lesson_id) {
-      navigate(`/student/lessons/${lesson.previous_lesson_id}`);
+    if (lesson?.prev_lesson_id) {
+      navigate(`/student/lessons/${lesson.prev_lesson_id}`);
     }
   };
 
@@ -86,13 +90,17 @@ export default function LessonPlayerPage() {
           <span>←</span> العودة للكورسات
         </button>
         <div className="text-center py-8">
-          <h2 className="text-xl font-semibold text-gray-900">لم يتم العثور على الدرس</h2>
+          <h2 className="text-xl font-semibold text-gray-900" role="alert">{loadError || 'لم يتم العثور على الدرس'}</h2>
+          <button type="button" onClick={() => setAttempt(value => value + 1)}
+            className="mt-4 px-4 py-2 rounded-lg bg-blue-600 text-white">
+            إعادة المحاولة
+          </button>
         </div>
       </div>
     );
   }
 
-  const videoId = extractYouTubeVideoId(lesson.youtube_url);
+  const videoId = lesson.youtube_video_id;
 
   return (
     <div className="container mx-auto px-4 py-8">
@@ -161,7 +169,7 @@ export default function LessonPlayerPage() {
         <div className="flex gap-2 order-2 md:order-1 w-full md:w-auto">
           <button
             onClick={navigateToPrevious}
-            disabled={!lesson.previous_lesson_id}
+            disabled={!lesson.prev_lesson_id}
             className="flex-1 md:flex-none px-6 py-3 flex items-center gap-2 rounded-lg bg-gray-100 text-gray-900 hover:bg-gray-200 disabled:opacity-50 disabled:cursor-not-allowed transition-colors font-medium"
           >
             <span>→</span>
@@ -179,9 +187,10 @@ export default function LessonPlayerPage() {
         </div>
 
         {/* Mark Complete Button */}
+        {isDemoMode() && <p className="mb-2 text-sm text-slate-600">تسجيل التقدم معطّل في نسخة العرض.</p>}
         <button
           onClick={handleMarkComplete}
-          disabled={lesson.is_completed || marking}
+          disabled={lesson.is_completed || marking || isDemoMode()}
           className={`flex-1 md:flex-none px-8 py-3 flex items-center justify-center gap-2 rounded-lg font-medium transition-colors order-1 md:order-2
             ${
               lesson.is_completed
@@ -212,9 +221,8 @@ export default function LessonPlayerPage() {
       {/* Toast */}
       {toast && (
         <Toast
-          type={toast.type}
-          message={toast.message}
-          onClose={() => setToast(null)}
+          toasts={[{ id: 'page-toast', ...toast }]}
+          onRemove={() => setToast(null)}
         />
       )}
     </div>

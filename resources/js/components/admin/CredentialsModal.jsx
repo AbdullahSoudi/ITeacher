@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useDialogFocus } from '../../hooks/useDialogFocus.js';
+import { useState, useEffect, useRef, useId } from 'react';
 
 export default function CredentialsModal({
     isOpen,
@@ -9,12 +10,29 @@ export default function CredentialsModal({
 }) {
     const [copiedField, setCopiedField] = useState(null);
 
+    const [copyError, setCopyError] = useState(null);
+    const timer = useRef(null);
+    const dialogRef = useDialogFocus(isOpen, onClose);
+    const titleId = useId();
+    useEffect(() => {
+        setCopiedField(null);
+        setCopyError(null);
+        return () => clearTimeout(timer.current);
+    }, [isOpen]);
+
     if (!isOpen) return null;
 
-    const handleCopy = (text, field) => {
-        navigator.clipboard.writeText(text);
-        setCopiedField(field);
-        setTimeout(() => setCopiedField(null), 2000);
+    const handleCopy = async (text, field) => {
+        clearTimeout(timer.current);
+        setCopiedField(null);
+        setCopyError(null);
+        try {
+            await navigator.clipboard.writeText(text);
+            setCopiedField(field);
+            timer.current = setTimeout(() => setCopiedField(null), 2000);
+        } catch {
+            setCopyError('تعذر النسخ. يمكنك تحديد النص ونسخه يدوياً.');
+        }
     };
 
     return (
@@ -26,9 +44,9 @@ export default function CredentialsModal({
             />
 
             {/* Modal */}
-            <div className="relative bg-white rounded-xl shadow-lg p-8 max-w-sm mx-4">
+            <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1} className="relative bg-white rounded-xl shadow-lg p-6 max-w-sm w-full mx-4 max-h-[90dvh] overflow-y-auto">
                 <div className="text-center mb-6">
-                    <h2 className="text-2xl font-bold text-gray-900 mb-2">
+                    <h2 id={titleId} className="text-2xl font-bold text-gray-900 mb-2">
                         {isPasswordReset ? 'كلمة مرور جديدة' : 'بيانات الدخول'}
                     </h2>
                     <p className="text-sm text-amber-600 flex items-center justify-center gap-1">
@@ -48,7 +66,7 @@ export default function CredentialsModal({
                                     type="text"
                                     readOnly
                                     value={student?.student_code || ''}
-                                    className="flex-1 px-4 py-3 rounded-lg border border-gray-200 bg-gray-50 text-sm font-mono text-gray-700"
+                                    className="flex-1 min-w-0 px-4 py-3 rounded-lg border border-gray-200 bg-gray-50 text-sm font-mono text-gray-700"
                                 />
                                 <button
                                     onClick={() => handleCopy(student?.student_code || '', 'code')}
@@ -70,7 +88,7 @@ export default function CredentialsModal({
                                 type="text"
                                 readOnly
                                 value={password || ''}
-                                className="flex-1 px-4 py-3 rounded-lg border border-gray-200 bg-gray-50 text-sm font-mono text-gray-700"
+                                className="flex-1 min-w-0 px-4 py-3 rounded-lg border border-gray-200 bg-gray-50 text-sm font-mono text-gray-700"
                             />
                             <button
                                 onClick={() => handleCopy(password || '', 'password')}
@@ -83,6 +101,7 @@ export default function CredentialsModal({
                     </div>
                 </div>
 
+                {copyError && <p role="alert" className="mb-4 text-red-700 text-sm">{copyError}</p>}
                 <div className="p-4 rounded-lg bg-red-50 border border-red-200 mb-6">
                     <p className="text-xs text-red-800 text-center">
                         احفظ هذه البيانات في مكان آمن. لن تظهر مجددًا.

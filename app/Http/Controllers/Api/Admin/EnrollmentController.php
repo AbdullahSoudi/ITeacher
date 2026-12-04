@@ -2,15 +2,17 @@
 
 namespace App\Http\Controllers\Api\Admin;
 
+use App\Actions\Admin\ManageEnrollment;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\StoreEnrollmentRequest;
 use App\Models\Course;
-use App\Models\Enrollment;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
 
 class EnrollmentController extends Controller
 {
+    public function __construct(private ManageEnrollment $enrollment) {}
+
     public function index(User $student): JsonResponse
     {
         abort_if($student->role !== 'student', 404);
@@ -24,27 +26,14 @@ class EnrollmentController extends Controller
     public function store(StoreEnrollmentRequest $request, User $student): JsonResponse
     {
         abort_if($student->role !== 'student', 404);
-
-        $enrolled = [];
-        foreach ($request->input('course_ids') as $courseId) {
-            $enrollment = Enrollment::firstOrCreate([
-                'user_id'   => $student->id,
-                'course_id' => $courseId,
-            ]);
-            $enrolled[] = $enrollment;
-        }
-
-        return response()->json(['enrolled' => $enrolled], 201);
+        $ids = array_map('intval', $request->validated('course_ids'));
+        return response()->json(['enrolled' => $this->enrollment->enroll($student, $ids)], 201);
     }
 
     public function destroy(User $student, Course $course): JsonResponse
     {
         abort_if($student->role !== 'student', 404);
-
-        Enrollment::where('user_id', $student->id)
-                  ->where('course_id', $course->id)
-                  ->delete();
-
+        $this->enrollment->revoke($student, $course);
         return response()->json(null, 204);
     }
 }

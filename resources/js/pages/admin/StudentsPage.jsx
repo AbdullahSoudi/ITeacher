@@ -1,3 +1,5 @@
+import { Link } from 'react-router-dom';
+import { useLatestRequest } from '../../hooks/useLatestRequest.js';
 import { useState, useEffect } from 'react';
 import * as studentApi from '../../api/admin/students';
 import Toast, { useToast } from '../../components/ui/Toast';
@@ -10,6 +12,8 @@ export default function StudentsPage() {
     // State
     const [students, setStudents] = useState([]);
     const [loading, setLoading] = useState(true);
+    const [loadError, setLoadError] = useState(null);
+    const beginRequest = useLatestRequest();
     const [currentPage, setCurrentPage] = useState(1);
     const [totalPages, setTotalPages] = useState(1);
     const [search, setSearch] = useState('');
@@ -33,16 +37,26 @@ export default function StudentsPage() {
 
     // Fetch students
     const fetchData = async (page = 1, searchQuery = '') => {
+        const current = beginRequest();
         setLoading(true);
+        setLoadError(null);
         try {
-            const response = await studentApi.fetchStudents(page, searchQuery);
+            let response = await studentApi.fetchStudents(page, searchQuery);
+            if (!current()) return;
+            if (page > (response.last_page || 1)) {
+                response = await studentApi.fetchStudents(response.last_page || 1, searchQuery);
+                if (!current()) return;
+            }
             setStudents(response.data || []);
             setCurrentPage(response.current_page || 1);
             setTotalPages(response.last_page || 1);
         } catch (err) {
-            showToast('فشل تحميل الطلاب', 'error');
+            if (current()) {
+                setStudents([]);
+                setLoadError(err.message || 'فشل تحميل الطلاب');
+            }
         } finally {
-            setLoading(false);
+            if (current()) setLoading(false);
         }
     };
 
@@ -198,6 +212,13 @@ export default function StudentsPage() {
             </form>
 
             {/* Loading state */}
+            {!loading && loadError && (
+                <div role="alert" className="rounded-lg border border-red-200 bg-red-50 p-4">
+                    <p className="text-red-800">{loadError}</p>
+                    <button type="button" onClick={() => fetchData(currentPage, search)} className="mt-2 text-indigo-700 underline">إعادة المحاولة</button>
+                </div>
+            )}
+
             {loading && (
                 <div className="flex justify-center py-12">
                     <div className="text-center">
@@ -208,7 +229,7 @@ export default function StudentsPage() {
             )}
 
             {/* Empty state */}
-            {!loading && students.length === 0 && (
+            {!loading && !loadError && students.length === 0 && (
                 <div className="text-center py-12">
                     <div className="text-4xl mb-4">📚</div>
                     <h3 className="text-lg font-semibold text-gray-900 mb-1">لا توجد طلاب</h3>
@@ -217,7 +238,7 @@ export default function StudentsPage() {
             )}
 
             {/* Students table */}
-            {!loading && students.length > 0 && (
+            {!loading && !loadError && students.length > 0 && (
                 <div className="bg-white rounded-lg border border-gray-200 overflow-hidden">
                     <div className="overflow-x-auto">
                         <table className="w-full">
@@ -234,7 +255,7 @@ export default function StudentsPage() {
                             <tbody className="divide-y divide-gray-200">
                                 {students.map(student => (
                                     <tr key={student.id} className="hover:bg-gray-50 transition-colors">
-                                        <td className="px-6 py-4 text-sm text-gray-900">{student.name}</td>
+                                        <td className="px-6 py-4 text-sm text-gray-900"><Link className="font-medium text-indigo-700 hover:underline" to={`/admin/students/${student.id}`}>{student.name}</Link></td>
                                         <td className="px-6 py-4 text-sm text-gray-600 font-mono">{student.phone}</td>
                                         <td className="px-6 py-4 text-sm text-gray-600 font-mono">{student.student_code}</td>
                                         <td className="px-6 py-4 text-sm text-gray-600">
@@ -354,7 +375,10 @@ export default function StudentsPage() {
                 student={credentialsData.student}
                 password={credentialsData.password}
                 isPasswordReset={credentialsData.isReset}
-                onClose={() => setCredentialsOpen(false)}
+                onClose={() => {
+                    setCredentialsOpen(false);
+                    setCredentialsData({ student: null, password: null, isReset: false });
+                }}
             />
 
             <StudentEnrollmentsModal

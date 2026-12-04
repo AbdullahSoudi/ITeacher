@@ -1,20 +1,22 @@
+import { lazy, Suspense } from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
 import ProtectedRoute from './ProtectedRoute';
 import AppShell from '../components/layout/AppShell';
 
 // Pages
 import LoginPage from '../pages/shared/LoginPage';
-import DashboardPage from '../pages/admin/DashboardPage';
-import StudentsPage from '../pages/admin/StudentsPage';
-import StudentDetailPage from '../pages/admin/StudentDetailPage';
-import AdminCoursesPage from '../pages/admin/CoursesPage';
-import AdminCourseDetailPage from '../pages/admin/CourseDetailPage';
-import MyCoursesPage from '../pages/student/MyCoursesPage';
-import StudentCourseDetailPage from '../pages/student/CourseDetailPage';
-import LessonPlayerPage from '../pages/student/LessonPlayerPage';
+const DashboardPage = lazy(() => import('../pages/admin/DashboardPage'));
+const StudentsPage = lazy(() => import('../pages/admin/StudentsPage'));
+const StudentDetailPage = lazy(() => import('../pages/admin/StudentDetailPage'));
+const AdminCoursesPage = lazy(() => import('../pages/admin/CoursesPage'));
+const AdminCourseDetailPage = lazy(() => import('../pages/admin/CourseDetailPage'));
+const MyCoursesPage = lazy(() => import('../pages/student/MyCoursesPage'));
+const StudentCourseDetailPage = lazy(() => import('../pages/student/CourseDetailPage'));
+const LessonPlayerPage = lazy(() => import('../pages/student/LessonPlayerPage'));
 
 export default function AppRoutes() {
     return (
+        <Suspense fallback={<div role="status" className="p-8 text-center">جاري تحميل الصفحة...</div>}>
         <Routes>
             {/* Public */}
             <Route path="/login" element={<LoginPage />} />
@@ -43,5 +45,6 @@ export default function AppRoutes() {
             <Route path="/" element={<Navigate to="/login" replace />} />
             <Route path="*" element={<Navigate to="/login" replace />} />
         </Routes>
+        </Suspense>
     );
 }

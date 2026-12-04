@@ -2,9 +2,11 @@ import { useState } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import Button from '../../components/ui/Button';
+import { isDemoMode } from '../../utils/demo.js';
+import DemoLanding from '../../components/demo/DemoLanding.jsx';
 
 export default function LoginPage() {
-    const { user, loading, error, login } = useAuth();
+    const { user, loading, error, login, verificationFailed, verifySession } = useAuth();
     const navigate = useNavigate();
     const [identifier, setIdentifier] = useState('');
     const [password, setPassword]     = useState('');
@@ -32,7 +34,18 @@ export default function LoginPage() {
         }
     };
 
+    const demo = isDemoMode();
+    const enterDemo = async (role) => {
+        setLocalError('');
+        try {
+            const account = await login(role, '');
+            navigate(account.role === 'admin' ? '/admin/dashboard' : '/student/courses', { replace: true });
+        } catch (err) { setLocalError(err.message); }
+    };
     const displayError = localError || error;
+
+    if (demo) return <DemoLanding onEnter={enterDemo} loading={loading} error={displayError}
+        verificationFailed={verificationFailed} onRetry={() => { setLocalError(''); verifySession(); }} />;
 
     return (
         <div className="min-h-screen bg-slate-50 flex items-center justify-center p-4" dir="rtl">
@@ -49,18 +62,27 @@ export default function LoginPage() {
                     <h2 className="text-xl font-bold text-gray-900 mb-6">تسجيل الدخول</h2>
 
                     {displayError && (
-                        <div className="mb-4 p-3 rounded-lg bg-red-50 border border-red-200 text-sm text-red-700">
+                        <div role="alert" className="mb-4 p-3 rounded-lg bg-red-50 border border-red-200 text-sm text-red-700">
                             {displayError}
                         </div>
                     )}
 
+                    {verificationFailed && (
+                        <button type="button" disabled={loading} className="mb-4 text-sm text-indigo-700 underline"
+                            onClick={() => { setLocalError(''); verifySession(); }}>
+                            إعادة التحقق من الجلسة
+                        </button>
+                    )}
+
                     <form onSubmit={handleSubmit} className="space-y-4">
                         <div>
-                            <label className="block text-sm font-medium text-gray-700 mb-1.5">
+                            <label htmlFor="login-identifier" className="block text-sm font-medium text-gray-700 mb-1.5">
                                 الكود / البريد الإلكتروني
                             </label>
                             <input
                                 type="text"
+                                id="login-identifier"
+                                autoComplete="username"
                                 value={identifier}
                                 onChange={(e) => setIdentifier(e.target.value)}
                                 placeholder="أدخل الكود أو البريد"
@@ -73,11 +95,13 @@ export default function LoginPage() {
                         </div>
 
                         <div>
-                            <label className="block text-sm font-medium text-gray-700 mb-1.5">
+                            <label htmlFor="login-password" className="block text-sm font-medium text-gray-700 mb-1.5">
                                 كلمة المرور
                             </label>
                             <input
                                 type="password"
+                                id="login-password"
+                                autoComplete="current-password"
                                 value={password}
                                 onChange={(e) => setPassword(e.target.value)}
                                 placeholder="أدخل كلمة المرور"

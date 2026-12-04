@@ -1,82 +1,26 @@
-// API utility for Sanctum authentication and requests
-import { apiRequest } from './client';
+import { apiRequest } from './client.js';
+import { isDemoMode } from '../utils/demo.js';
 
-const STORAGE_KEY = 'iteacher_auth';
-
-/**
- * Get stored auth token from localStorage
- */
-export function getStoredToken() {
-    try {
-        const auth = localStorage.getItem(STORAGE_KEY);
-        return auth ? JSON.parse(auth).token : null;
-    } catch {
-        return null;
-    }
-}
-
-/**
- * Store auth token to localStorage
- */
-export function storeToken(token) {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify({ token }));
-}
-
-/**
- * Remove stored auth token
- */
-export function removeStoredToken() {
-    localStorage.removeItem(STORAGE_KEY);
-}
-
-/**
- * Login with identifier (student_code/email) and password
- * Returns { user, token }
- */
-export async function login(identifier, password) {
-    const response = await apiRequest('POST', '/auth/login', {
-        identifier,
-        password,
+async function csrf() {
+    const response = await fetch('/sanctum/csrf-cookie', {
+        credentials: 'same-origin', cache: 'no-store', headers: { Accept: 'application/json' },
     });
-
-    if (response.token) {
-        storeToken(response.token);
-    }
-
-    return response;
+    if (!response.ok) throw new Error('تعذر بدء الجلسة الآمنة. حاول مجدداً.');
 }
 
-/**
- * Logout (delete current token)
- */
+export async function login(identifier, password) {
+    await csrf();
+    if (isDemoMode() && ['admin', 'student'].includes(identifier)) {
+        return apiRequest('POST', '/auth/demo', { role: identifier }, { notify: false });
+    }
+    return apiRequest('POST', '/auth/session', { identifier, password }, { notify: false });
+}
+
 export async function logout() {
-    try {
-        await apiRequest('POST', '/auth/logout');
-    } finally {
-        removeStoredToken();
-    }
+    await csrf();
+    return apiRequest('POST', '/auth/session/logout', null, { notify: false });
 }
 
-/**
- * Get current authenticated user
- */
 export async function fetchMe() {
-    return await apiRequest('GET', '/auth/me');
+    return apiRequest('GET', '/auth/me', null, { notify: false });
 }
-
-/**
- * Check if user is authenticated
- */
-export function isAuthenticated() {
-    return getStoredToken() !== null;
-}
-
-export default {
-    getStoredToken,
-    storeToken,
-    removeStoredToken,
-    login,
-    logout,
-    fetchMe,
-    isAuthenticated,
-};

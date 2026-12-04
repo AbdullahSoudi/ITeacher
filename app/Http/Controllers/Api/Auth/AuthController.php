@@ -2,56 +2,57 @@
 
 namespace App\Http\Controllers\Api\Auth;
 
+use App\Actions\Auth\AuthenticateUser;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Auth\LoginRequest;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Auth;
+use Laravel\Sanctum\TransientToken;
+use Symfony\Component\HttpFoundation\Response;
 
 class AuthController extends Controller
 {
-    public function login(LoginRequest $request): JsonResponse
+    public function login(LoginRequest $request, AuthenticateUser $auth): JsonResponse
     {
-        $identifier = $request->input('identifier');
+        $result = $auth->issueBearer($request->validated('identifier'), $request->validated('password'));
 
-        // Try to authenticate: student_code for students, email for admin
-        // First try as student_code (most common for students)
-        $user = User::where('student_code', $identifier)->first();
-        
-        // If not found, try as email (for admin)
-        if (!$user) {
-            $user = User::where('email', $identifier)->first();
-        }
-
-        if (! $user || ! Hash::check($request->input('password'), $user->password)) {
-            return response()->json([
-                'message' => 'بيانات تسجيل الدخول غير صحيحة.',
-            ], 422);
-        }
-
-        if (! $user->is_active) {
-            return response()->json([
-                'message' => 'الحساب غير نشط. تواصل مع المعلم.',
-            ], 403);
-        }
-
-        $token = $user->createToken('api-token')->plainTextToken;
-
-        return response()->json([
-            'token' => $token,
-            'user'  => [
-                'id'           => $user->id,
-                'name'         => $user->name,
-                'role'         => $user->role,
-                'student_code' => $user->student_code,
-            ],
-        ]);
+        return response()->json(['token' => $result['token'], 'user' => $this->profile($result['user'])])
+            ->header('Cache-Control', 'no-store, private');
     }
 
-    public function logout(Request $request)
+    public function sessionLogin(LoginRequest $request, AuthenticateUser $auth): JsonResponse
     {
-        $request->user()->currentAccessToken()->delete();
+        $user = $auth->forSession($request->validated('identifier'), $request->validated('password'));
+        Auth::guard('web')->login($user);
+        $request->session()->regenerate();
+        $request->session()->put([
+            'auth_version' => (int) $user->auth_version,
+            'auth_expires_at' => now()->addHours(12)->timestamp,
+        ]);
+
+        return response()->json(['user' => $this->profile($user)])
+            ->header('Cache-Control', 'no-store, private');
+    }
+
+    public function sessionLogout(Request $request): Response
+    {
+        Auth::guard('web')->logout();
+        $request->session()->invalidate();
+        $request->session()->regenerateToken();
+
+        return response()->noContent();
+    }
+
+    public function logout(Request $request): Response
+    {
+        $token = $request->user()->currentAccessToken();
+        if ($token instanceof TransientToken) {
+            abort_unless($request->hasSession(), 401);
+            return $this->sessionLogout($request);
+        }
+        $token?->delete();
 
         return response()->noContent();
     }
@@ -60,13 +61,16 @@ class AuthController extends Controller
     {
         $user = $request->user();
 
-        return response()->json([
-            'id'           => $user->id,
-            'name'         => $user->name,
-            'role'         => $user->role,
-            'student_code' => $user->student_code,
-            'phone'        => $user->phone,
-            'is_active'    => $user->is_active,
-        ]);
+        return response()->json($this->profile($user) + [
+            'phone' => $user->phone, 'is_active' => $user->is_active,
+        ])->header('Cache-Control', 'no-store, private');
+    }
+
+    private function profile(User $user): array
+    {
+        return [
+            'id' => $user->id, 'name' => $user->name,
+            'role' => $user->role, 'student_code' => $user->student_code,
+        ];
     }
 }
