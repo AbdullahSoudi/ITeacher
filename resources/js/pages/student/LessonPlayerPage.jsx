@@ -54,8 +54,8 @@ export default function LessonPlayerPage() {
   };
 
   const navigateToPrevious = () => {
-    if (lesson?.previous_lesson_id) {
-      navigate(`/student/lessons/${lesson.previous_lesson_id}`);
+    if (lesson?.prev_lesson_id) {
+      navigate(`/student/lessons/${lesson.prev_lesson_id}`);
     }
   };
 
@@ -161,7 +161,7 @@ export default function LessonPlayerPage() {
         <div className="flex gap-2 order-2 md:order-1 w-full md:w-auto">
           <button
             onClick={navigateToPrevious}
-            disabled={!lesson.previous_lesson_id}
+            disabled={!lesson.prev_lesson_id}
             className="flex-1 md:flex-none px-6 py-3 flex items-center gap-2 rounded-lg bg-gray-100 text-gray-900 hover:bg-gray-200 disabled:opacity-50 disabled:cursor-not-allowed transition-colors font-medium"
           >
             <span>→</span>
@@ -212,9 +212,8 @@ export default function LessonPlayerPage() {
       {/* Toast */}
       {toast && (
         <Toast
-          type={toast.type}
-          message={toast.message}
-          onClose={() => setToast(null)}
+          toasts={[{ id: 'page-toast', ...toast }]}
+          onRemove={() => setToast(null)}
         />
       )}
     </div>

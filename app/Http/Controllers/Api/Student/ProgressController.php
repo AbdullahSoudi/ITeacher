@@ -15,7 +15,7 @@ class ProgressController extends Controller
     {
         Gate::authorize('complete-lesson', $lesson);
 
-        $progress = LessonProgress::updateOrCreate(
+        $progress = LessonProgress::firstOrCreate(
             [
                 'user_id'   => $request->user()->id,
                 'lesson_id' => $lesson->id,
@@ -25,6 +25,13 @@ class ProgressController extends Controller
                 'completed_at' => now(),
             ]
         );
+
+        // A conditional update also handles previously incomplete records.
+        LessonProgress::whereKey($progress->id)
+            ->where('is_completed', false)
+            ->update(['is_completed' => true, 'completed_at' => now()]);
+
+        $progress->refresh();
 
         return response()->json([
             'message'      => 'تم تسجيل الدرس كمكتمل.',

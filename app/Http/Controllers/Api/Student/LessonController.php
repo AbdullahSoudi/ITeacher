@@ -21,6 +21,7 @@ class LessonController extends Controller
             ->first();
 
         $lesson->is_completed = $progress?->is_completed ?? false;
+        $lesson->course_title = $lesson->course->title;
 
         // Determine prev/next lessons in the same course
         $siblings = $lesson->course->lessons->pluck('id')->values();

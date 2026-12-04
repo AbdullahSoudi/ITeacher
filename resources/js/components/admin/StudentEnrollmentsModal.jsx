@@ -111,7 +111,7 @@ export default function StudentEnrollmentsModal({ student, isOpen, onClose, onEn
         }
       },
       onCancel: () => setConfirmDialog(null),
-      isDanger: true
+      isDangerous: true
     });
   };
 
@@ -250,14 +250,13 @@ export default function StudentEnrollmentsModal({ student, isOpen, onClose, onEn
       {/* Toast */}
       {toast && (
         <Toast
-          type={toast.type}
-          message={toast.message}
-          onClose={() => setToast(null)}
+          toasts={[{ id: 'page-toast', ...toast }]}
+          onRemove={() => setToast(null)}
         />
       )}
 
       {/* Confirm Dialog */}
-      {confirmDialog && <ConfirmDialog {...confirmDialog} />}
+      {confirmDialog && <ConfirmDialog isOpen={true} {...confirmDialog} />}
     </>
   );
 }

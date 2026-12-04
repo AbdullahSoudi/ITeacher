@@ -30,7 +30,7 @@ class AppServiceProvider extends ServiceProvider
             return $user->enrollments()
                         ->where('course_id', $lesson->course_id)
                         ->exists()
-                && $lesson->course->is_active;
+                && $lesson->course?->is_active === true;
         });
 
         // Student can mark a lesson complete only if they can access it
@@ -38,7 +38,7 @@ class AppServiceProvider extends ServiceProvider
             return $user->enrollments()
                         ->where('course_id', $lesson->course_id)
                         ->exists()
-                && $lesson->course->is_active;
+                && $lesson->course?->is_active === true;
         });
     }
 }

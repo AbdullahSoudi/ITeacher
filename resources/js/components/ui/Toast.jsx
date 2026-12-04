@@ -25,7 +25,7 @@ export function useToast() {
 
 export default function Toast({ toasts, onRemove }) {
     return (
-        <div className="fixed top-4 left-4 z-50 space-y-2 max-w-sm">
+        <div className="fixed top-4 left-4 z-50 space-y-2 max-w-sm" role="status" aria-live="polite">
             {toasts.map(toast => (
                 <div
                     key={toast.id}

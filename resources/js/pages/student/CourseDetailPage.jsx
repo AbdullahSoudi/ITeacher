@@ -164,9 +164,8 @@ export default function StudentCourseDetailPage() {
       {/* Toast */}
       {toast && (
         <Toast
-          type={toast.type}
-          message={toast.message}
-          onClose={() => setToast(null)}
+          toasts={[{ id: 'page-toast', ...toast }]}
+          onRemove={() => setToast(null)}
         />
       )}
     </div>

@@ -29,9 +29,9 @@ export default function MyCoursesPage() {
   }, []);
 
   const calculateProgress = (course) => {
-    if (!course.lessons || course.lessons.length === 0) return 0;
-    const completed = course.lessons.filter(l => l.is_completed).length;
-    return Math.round((completed / course.lessons.length) * 100);
+    const total = course.progress?.total ?? course.lessons_count ?? 0;
+    const completed = course.progress?.completed ?? 0;
+    return total > 0 ? Math.min(100, Math.round((completed / total) * 100)) : 0;
   };
 
   return (
@@ -66,8 +66,8 @@ export default function MyCoursesPage() {
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {courses.map(course => {
             const progress = calculateProgress(course);
-            const lessonsCount = course.lessons?.length || 0;
-            const completedCount = course.lessons?.filter(l => l.is_completed).length || 0;
+            const lessonsCount = course.progress?.total ?? course.lessons_count ?? 0;
+            const completedCount = course.progress?.completed ?? 0;
 
             return (
               <div
@@ -147,9 +147,8 @@ export default function MyCoursesPage() {
       {/* Toast */}
       {toast && (
         <Toast
-          type={toast.type}
-          message={toast.message}
-          onClose={() => setToast(null)}
+          toasts={[{ id: 'page-toast', ...toast }]}
+          onRemove={() => setToast(null)}
         />
       )}
     </div>
