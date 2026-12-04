@@ -4,7 +4,7 @@ on:
   push:
     branches: ["main"]
   pull_request:
-    branches: ["main", "fix/p01-security-and-critical-bugs", "fix/p02-data-integrity"]
+    branches: ["main", "fix/p01-security-and-critical-bugs", "fix/p02-data-integrity", "fix/p03-dependency-security"]
 
 jobs:
   backend:
