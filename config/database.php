@@ -40,7 +40,8 @@ return [
             'busy_timeout' => env('DB_BUSY_TIMEOUT', 5000),
             'journal_mode' => null,
             'synchronous' => null,
-            'transaction_mode' => 'DEFERRED',
+            // Acquire the SQLite write reservation before reading in write transactions.
+            'transaction_mode' => 'IMMEDIATE',
         ],
 
         'mysql' => [
