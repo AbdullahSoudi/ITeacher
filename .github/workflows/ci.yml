@@ -68,3 +68,55 @@ jobs:
 
       - name: Build frontend
         run: npm run build
+
+  browser:
+    name: Browser / Chromium
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.4"
+          extensions: pdo, pdo_sqlite, sqlite3
+          coverage: none
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+      - name: Install application dependencies
+        run: |
+          composer install --no-interaction --prefer-dist --optimize-autoloader
+          npm ci
+          npm run build
+      - name: Install pinned browser tooling
+        run: |
+          npm install --prefix tests/browser --no-save --no-package-lock --no-audit --no-fund playwright@1.58.2
+          tests/browser/node_modules/.bin/playwright install --with-deps chromium
+      - name: Run browser regression suite on an isolated database
+        shell: bash
+        run: |
+          set -euo pipefail
+          cp .env.example .env
+          php artisan key:generate
+          export APP_ENV=testing
+          export APP_DEBUG=false
+          export DB_CONNECTION=sqlite
+          export DB_DATABASE="$RUNNER_TEMP/iteacher-browser.sqlite"
+          export ADMIN_EMAIL=admin@browser.test
+          export ADMIN_PASSWORD="$(openssl rand -hex 24)"
+          echo "::add-mask::$ADMIN_PASSWORD"
+          touch "$DB_DATABASE"
+          php artisan migrate --seed --force
+          php artisan serve --host=127.0.0.1 --port=8000 > "$RUNNER_TEMP/iteacher-browser-server.log" 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid" 2>/dev/null || true' EXIT
+          for attempt in {1..30}; do
+            if curl --silent --fail http://127.0.0.1:8000/up > /dev/null; then break; fi
+            sleep 1
+          done
+          curl --silent --fail http://127.0.0.1:8000/up > /dev/null
+          node tests/browser/regression.mjs

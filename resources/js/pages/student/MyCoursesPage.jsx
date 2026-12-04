@@ -1,33 +1,27 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { fetchMyCourses } from '../../api/student/courses';
-import Toast from '../../components/ui/Toast';
 import { courseProgress } from '../../utils/progress.js';
 
 export default function MyCoursesPage() {
   const [courses, setCourses] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [toast, setToast] = useState(null);
+  const [loadError, setLoadError] = useState(null);
+  const [attempt, setAttempt] = useState(0);
   const navigate = useNavigate();
 
   useEffect(() => {
-    const loadCourses = async () => {
-      setLoading(true);
-      try {
-        const data = await fetchMyCourses();
-        setCourses(data);
-      } catch (error) {
-        setToast({
-          type: 'error',
-          message: error.message || 'فشل تحميل الكورسات'
-        });
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    loadCourses();
-  }, []);
+    let active = true;
+    setLoading(true);
+    setLoadError(null);
+    fetchMyCourses()
+      .then(data => { if (active) setCourses(data); })
+      .catch(error => {
+        if (active) setLoadError(error.message || 'فشل تحميل الكورسات');
+      })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, [attempt]);
 
   return (
     <div className="container mx-auto px-4 py-8">
@@ -47,8 +41,16 @@ export default function MyCoursesPage() {
         </div>
       )}
 
+      {!loading && loadError && (
+        <div className="text-center py-12" role="alert">
+          <p className="text-red-700">{loadError}</p>
+          <button type="button" className="mt-4 px-4 py-2 rounded-lg bg-blue-600 text-white"
+            onClick={() => setAttempt(value => value + 1)}>إعادة المحاولة</button>
+        </div>
+      )}
+
       {/* Empty State */}
-      {!loading && courses.length === 0 && (
+      {!loading && !loadError && courses.length === 0 && (
         <div className="text-center py-16">
           <div className="text-5xl mb-4">📚</div>
           <h3 className="text-lg font-semibold text-gray-900 mb-2">لم تسجل بعد في أي كورس</h3>
@@ -57,7 +59,7 @@ export default function MyCoursesPage() {
       )}
 
       {/* Courses Grid */}
-      {!loading && courses.length > 0 && (
+      {!loading && !loadError && courses.length > 0 && (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {courses.map(course => {
             const { progress, lessonsCount, completedCount } = courseProgress(course);
@@ -137,13 +139,6 @@ export default function MyCoursesPage() {
         </div>
       )}
 
-      {/* Toast */}
-      {toast && (
-        <Toast
-          toasts={[{ id: 'page-toast', ...toast }]}
-          onRemove={() => setToast(null)}
-        />
-      )}
     </div>
   );
 }

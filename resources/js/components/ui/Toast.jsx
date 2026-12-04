@@ -25,7 +25,7 @@ export function useToast() {
 
 export default function Toast({ toasts, onRemove }) {
     return (
-        <div className="fixed top-4 left-4 z-50 space-y-2 max-w-sm" role="status" aria-live="polite">
+        <div className="fixed top-4 left-4 z-[70] space-y-2 max-w-sm" role="status" aria-live="polite">
             {toasts.map(toast => (
                 <div
                     key={toast.id}
@@ -39,6 +39,8 @@ export default function Toast({ toasts, onRemove }) {
                     <div className="flex items-start justify-between gap-2">
                         <span>{toast.message}</span>
                         <button
+                            type="button"
+                            aria-label="إغلاق الإشعار"
                             onClick={() => onRemove(toast.id)}
                             className="mt-0.5 text-lg hover:opacity-75"
                         >

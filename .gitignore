@@ -55,3 +55,4 @@ Thumbs.db
 # Local HTTP request scratch files (may contain credentials)
 /storage/req*.json
 /.claude/settings.local.json
+/tests/browser/node_modules/

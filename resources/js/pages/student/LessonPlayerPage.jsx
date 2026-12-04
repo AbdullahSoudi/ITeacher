@@ -6,33 +6,36 @@ import Toast from '../../components/ui/Toast';
 
 export default function LessonPlayerPage() {
   const { id } = useParams();
+  return <LessonPlayer key={id} id={id} />;
+}
+
+function LessonPlayer({ id }) {
   const navigate = useNavigate();
   const [lesson, setLesson] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(null);
+  const [attempt, setAttempt] = useState(0);
   const [marking, setMarking] = useState(false);
   const [toast, setToast] = useState(null);
 
   useEffect(() => {
-    const loadLesson = async () => {
-      setLoading(true);
-      try {
-        const data = await fetchLesson(id);
-        setLesson(data);
-      } catch (error) {
-        setToast({
-          type: 'error',
-          message: error.message || 'فشل تحميل الدرس'
-        });
-      } finally {
-        setLoading(false);
-      }
-    };
+    let active = true;
+    setLoading(true);
+    setLoadError(null);
+    setLesson(null);
 
-    loadLesson();
-  }, [id]);
+    fetchLesson(id)
+      .then(data => { if (active) setLesson(data); })
+      .catch(error => {
+        if (active) setLoadError(error.message || 'فشل تحميل الدرس');
+      })
+      .finally(() => { if (active) setLoading(false); });
+
+    return () => { active = false; };
+  }, [id, attempt]);
 
   const handleMarkComplete = async () => {
-    if (lesson?.is_completed) return;
+    if (!lesson || lesson.is_completed || marking) return;
 
     setMarking(true);
     try {
@@ -86,7 +89,11 @@ export default function LessonPlayerPage() {
           <span>←</span> العودة للكورسات
         </button>
         <div className="text-center py-8">
-          <h2 className="text-xl font-semibold text-gray-900">لم يتم العثور على الدرس</h2>
+          <h2 className="text-xl font-semibold text-gray-900" role="alert">{loadError || 'لم يتم العثور على الدرس'}</h2>
+          <button type="button" onClick={() => setAttempt(value => value + 1)}
+            className="mt-4 px-4 py-2 rounded-lg bg-blue-600 text-white">
+            إعادة المحاولة
+          </button>
         </div>
       </div>
     );

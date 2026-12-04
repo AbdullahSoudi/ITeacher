@@ -5,29 +5,32 @@ import Toast from '../../components/ui/Toast';
 
 export default function StudentCourseDetailPage() {
   const { id } = useParams();
+  return <StudentCourseDetail key={id} id={id} />;
+}
+
+function StudentCourseDetail({ id }) {
   const navigate = useNavigate();
   const [course, setCourse] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(null);
+  const [attempt, setAttempt] = useState(0);
   const [toast, setToast] = useState(null);
 
   useEffect(() => {
-    const loadCourse = async () => {
-      setLoading(true);
-      try {
-        const data = await fetchCourse(id);
-        setCourse(data);
-      } catch (error) {
-        setToast({
-          type: 'error',
-          message: error.message || 'فشل تحميل الكورس'
-        });
-      } finally {
-        setLoading(false);
-      }
-    };
+    let active = true;
+    setLoading(true);
+    setLoadError(null);
+    setCourse(null);
 
-    loadCourse();
-  }, [id]);
+    fetchCourse(id)
+      .then(data => { if (active) setCourse(data); })
+      .catch(error => {
+        if (active) setLoadError(error.message || 'فشل تحميل الكورس');
+      })
+      .finally(() => { if (active) setLoading(false); });
+
+    return () => { active = false; };
+  }, [id, attempt]);
 
   if (loading) {
     return (
@@ -50,7 +53,11 @@ export default function StudentCourseDetailPage() {
           <span>←</span> العودة للكورسات
         </button>
         <div className="text-center py-8">
-          <h2 className="text-xl font-semibold text-gray-900">لم يتم العثور على الكورس</h2>
+          <h2 className="text-xl font-semibold text-gray-900" role="alert">{loadError || 'لم يتم العثور على الكورس'}</h2>
+          <button type="button" onClick={() => setAttempt(value => value + 1)}
+            className="mt-4 px-4 py-2 rounded-lg bg-blue-600 text-white">
+            إعادة المحاولة
+          </button>
         </div>
       </div>
     );

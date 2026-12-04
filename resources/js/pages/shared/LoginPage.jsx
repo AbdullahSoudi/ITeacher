@@ -63,11 +63,13 @@ export default function LoginPage() {
 
                     <form onSubmit={handleSubmit} className="space-y-4">
                         <div>
-                            <label className="block text-sm font-medium text-gray-700 mb-1.5">
+                            <label htmlFor="login-identifier" className="block text-sm font-medium text-gray-700 mb-1.5">
                                 الكود / البريد الإلكتروني
                             </label>
                             <input
                                 type="text"
+                                id="login-identifier"
+                                autoComplete="username"
                                 value={identifier}
                                 onChange={(e) => setIdentifier(e.target.value)}
                                 placeholder="أدخل الكود أو البريد"
@@ -80,11 +82,13 @@ export default function LoginPage() {
                         </div>
 
                         <div>
-                            <label className="block text-sm font-medium text-gray-700 mb-1.5">
+                            <label htmlFor="login-password" className="block text-sm font-medium text-gray-700 mb-1.5">
                                 كلمة المرور
                             </label>
                             <input
                                 type="password"
+                                id="login-password"
+                                autoComplete="current-password"
                                 value={password}
                                 onChange={(e) => setPassword(e.target.value)}
                                 placeholder="أدخل كلمة المرور"

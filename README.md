@@ -372,3 +372,10 @@ Ensure `node_modules` is present (`npm install`), then run `npm run build`. The 
 - Confirm the student's `is_active` is `true` (the admin can toggle this on the student detail page).
 - The login identifier for students is the `student_code` (e.g. `STU-0001`), not an email address.
 - The initial password is displayed once at creation and once on password reset — it is not stored in plain text and cannot be retrieved after closing the modal.
+
+## Automated regression checks
+
+- `php artisan test`: backend feature and unit tests (SQLite test database).
+- `npm test`: frontend API and utility contract tests using the Node test runner.
+- `npm run build`: production frontend build.
+- The Browser / Chromium CI job installs pinned Playwright tooling in an isolated directory and exercises the built SPA against an ephemeral SQLite database. It creates synthetic accounts and lessons through the API. It blocks external requests, so the video test checks the iframe URL and UI, not actual YouTube playback. Never run the browser fixture against a real database; the script creates courses, students and enrollments and changes their state.

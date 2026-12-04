@@ -9,23 +9,29 @@ import Toast from '../ui/Toast';
 import ConfirmDialog from '../ui/ConfirmDialog';
 
 export default function StudentEnrollmentsModal({ student, isOpen, onClose, onEnrollmentChange }) {
+  if (!isOpen || !student?.id) return null;
+  return <EnrollmentPanel key={student.id} student={student} onClose={onClose} onEnrollmentChange={onEnrollmentChange} />;
+}
+
+function EnrollmentPanel({ student, onClose, onEnrollmentChange }) {
   const [enrolledCourses, setEnrolledCourses] = useState([]);
   const [availableCourses, setAvailableCourses] = useState([]);
   const [selectedCourseIds, setSelectedCourseIds] = useState([]);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(null);
+  const [revoking, setRevoking] = useState(false);
   const [loadingEnroll, setLoadingEnroll] = useState(false);
   const [toast, setToast] = useState(null);
   const [confirmDialog, setConfirmDialog] = useState(null);
 
   // Load enrollments and available courses
   useEffect(() => {
-    if (isOpen && student?.id) {
-      loadData();
-    }
-  }, [isOpen, student?.id]);
+    loadData();
+  }, [student.id]);
 
   const loadData = async () => {
     setLoading(true);
+    setLoadError(null);
     try {
       const [enrolled, available] = await Promise.all([
         fetchStudentEnrollments(student.id),
@@ -39,10 +45,7 @@ export default function StudentEnrollmentsModal({ student, isOpen, onClose, onEn
       setAvailableCourses(filteredAvailable);
       setSelectedCourseIds([]);
     } catch (error) {
-      setToast({
-        type: 'error',
-        message: error.message || 'فشل تحميل البيانات'
-      });
+      setLoadError(error.message || 'فشل تحميل البيانات');
     } finally {
       setLoading(false);
     }
@@ -92,6 +95,7 @@ export default function StudentEnrollmentsModal({ student, isOpen, onClose, onEn
       title: 'إلغاء تسجيل كورس',
       message: `هل تريد إلغاء تسجيل الطالب من كورس "${course.title}"؟`,
       onConfirm: async () => {
+        setRevoking(true);
         try {
           await revokeEnrollment(student.id, course.id);
           setToast({
@@ -108,14 +112,14 @@ export default function StudentEnrollmentsModal({ student, isOpen, onClose, onEn
             type: 'error',
             message: error.message || 'فشل إلغاء التسجيل'
           });
+        } finally {
+          setRevoking(false);
         }
       },
       onCancel: () => setConfirmDialog(null),
       isDangerous: true
     });
   };
-
-  if (!isOpen) return null;
 
   return (
     <>
@@ -127,7 +131,7 @@ export default function StudentEnrollmentsModal({ student, isOpen, onClose, onEn
 
       {/* Modal */}
       <div className="fixed inset-0 flex items-center justify-center z-50 p-4">
-        <div className="bg-white rounded-lg shadow-xl w-full max-w-2xl max-h-[90vh] overflow-y-auto">
+        <div role="dialog" aria-modal="true" aria-label="تسجيل الكورسات" className="bg-white rounded-lg shadow-xl w-full max-w-2xl max-h-[90vh] overflow-y-auto">
           {/* Header */}
           <div className="sticky top-0 bg-white border-b border-gray-200 p-6 flex justify-between items-center">
             <h2 className="text-2xl font-bold text-gray-900 text-right">
@@ -146,6 +150,11 @@ export default function StudentEnrollmentsModal({ student, isOpen, onClose, onEn
             {loading ? (
               <div className="flex justify-center py-8">
                 <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600" />
+              </div>
+            ) : loadError ? (
+              <div role="alert" className="text-center py-8">
+                <p className="text-red-700">{loadError}</p>
+                <button type="button" onClick={loadData} className="mt-4 px-4 py-2 bg-blue-600 text-white rounded-lg">إعادة المحاولة</button>
               </div>
             ) : (
               <>
@@ -256,7 +265,7 @@ export default function StudentEnrollmentsModal({ student, isOpen, onClose, onEn
       )}
 
       {/* Confirm Dialog */}
-      {confirmDialog && <ConfirmDialog isOpen={true} {...confirmDialog} />}
+      {confirmDialog && <ConfirmDialog isOpen={true} {...confirmDialog} isLoading={revoking} />}
     </>
   );
 }

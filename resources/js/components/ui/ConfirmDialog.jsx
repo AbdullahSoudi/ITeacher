@@ -1,3 +1,5 @@
+import { useId } from 'react';
+
 export default function ConfirmDialog({
     isOpen,
     title,
@@ -9,20 +11,22 @@ export default function ConfirmDialog({
     onConfirm,
     onCancel,
 }) {
+    const titleId = useId();
+    const messageId = useId();
     if (!isOpen) return null;
 
     return (
-        <div className="fixed inset-0 z-40 flex items-center justify-center">
+        <div className="fixed inset-0 z-[60] flex items-center justify-center">
             {/* Overlay */}
             <div
                 className="absolute inset-0 bg-black/30"
-                onClick={onCancel}
+                onClick={isLoading ? undefined : onCancel}
             />
 
             {/* Dialog */}
-            <div className="relative bg-white rounded-xl shadow-lg p-6 max-w-sm mx-4">
-                <h2 className="text-lg font-bold text-gray-900 mb-2">{title}</h2>
-                <p className="text-sm text-gray-600 mb-6">{message}</p>
+            <div role="dialog" aria-modal="true" aria-labelledby={titleId} aria-describedby={messageId} className="relative bg-white rounded-xl shadow-lg p-6 max-w-sm mx-4">
+                <h2 id={titleId} className="text-lg font-bold text-gray-900 mb-2">{title}</h2>
+                <p id={messageId} className="text-sm text-gray-600 mb-6">{message}</p>
 
                 <div className="flex gap-3 justify-end">
                     <button
