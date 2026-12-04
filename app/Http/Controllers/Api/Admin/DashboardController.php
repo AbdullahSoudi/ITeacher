@@ -14,12 +14,18 @@ class DashboardController extends Controller
 {
     public function index(): JsonResponse
     {
+        // Totals represent non-deleted entities, including inactive ones.
+        // Progress remains historical when a student is unenrolled, but deleted
+        // students, lessons and courses are not included in the live dashboard.
         return response()->json([
-            'students'    => User::students()->active()->count(),
-            'courses'     => Course::active()->count(),
-            'lessons'     => Lesson::count(),
-            'enrollments' => Enrollment::count(),
-            'completions' => LessonProgress::where('is_completed', true)->count(),
+            'students' => User::students()->count(),
+            'courses' => Course::count(),
+            'lessons' => Lesson::whereHas('course')->count(),
+            'enrollments' => Enrollment::whereHas('user', fn ($query) => $query->students())
+                ->whereHas('course')->count(),
+            'completions' => LessonProgress::where('is_completed', true)
+                ->whereHas('user', fn ($query) => $query->students())
+                ->whereHas('lesson.course')->count(),
         ]);
     }
 }

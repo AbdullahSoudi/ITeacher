@@ -6,11 +6,14 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\StoreStudentRequest;
 use App\Http\Requests\Admin\UpdateStudentRequest;
 use App\Models\User;
+use App\Support\StudentCodeSequence;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 
 class StudentController extends Controller
 {
@@ -34,19 +37,25 @@ class StudentController extends Controller
 
     public function store(StoreStudentRequest $request): JsonResponse
     {
-        $count = User::students()->withTrashed()->count() + 1;
-        $code  = 'STU-' . str_pad($count, 4, '0', STR_PAD_LEFT);
-
         $plainPassword = Str::random(10);
+        $passwordHash = Hash::make($plainPassword);
+        $data = $request->validated();
 
-        $student = User::create([
-            'name'         => $request->input('name'),
-            'phone'        => $request->input('phone'),
-            'role'         => 'student',
-            'student_code' => $code,
-            'password'     => Hash::make($plainPassword),
-            'is_active'    => true,
-        ]);
+        try {
+            $student = DB::transaction(fn () => User::create([
+                'name'         => $data['name'],
+                'phone'        => $data['phone'],
+                'role'         => 'student',
+                'student_code' => StudentCodeSequence::next(),
+                'password'     => $passwordHash,
+                'is_active'    => true,
+            ]), 3);
+        } catch (UniqueConstraintViolationException $exception) {
+            if (User::where('phone', $data['phone'])->exists()) {
+                throw ValidationException::withMessages(['phone' => 'رقم الهاتف مستخدم بالفعل.']);
+            }
+            throw $exception;
+        }
 
         return response()->json([
             'student'            => $student,
@@ -68,13 +77,21 @@ class StudentController extends Controller
     {
         abort_if($student->role !== 'student', 404);
 
-        DB::transaction(function () use ($student, $request) {
-            $student->update($request->validated());
+        try {
+            DB::transaction(function () use ($student, $request) {
+                $student->update($request->validated());
 
-            if (! $student->is_active) {
-                $student->tokens()->delete();
+                if (! $student->is_active) {
+                    $student->tokens()->delete();
+                }
+            }, 3);
+        } catch (UniqueConstraintViolationException $exception) {
+            if (User::where('phone', $request->validated('phone'))
+                ->whereKeyNot($student->id)->exists()) {
+                throw ValidationException::withMessages(['phone' => 'رقم الهاتف مستخدم بالفعل.']);
             }
-        });
+            throw $exception;
+        }
 
         return response()->json($student);
     }

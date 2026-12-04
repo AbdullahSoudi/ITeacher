@@ -4,7 +4,7 @@ on:
   push:
     branches: ["main"]
   pull_request:
-    branches: ["main"]
+    branches: ["main", "fix/p01-security-and-critical-bugs"]
 
 jobs:
   backend:
@@ -50,6 +50,27 @@ jobs:
       - name: Report Composer dependency advisories (non-blocking)
         continue-on-error: true
         run: composer audit --locked --format=json
+
+  concurrency:
+    name: SQLite / concurrent HTTP
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.4"
+          extensions: pdo, pdo_sqlite, sqlite3
+          coverage: none
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install dependencies
+        run: composer install --no-interaction --prefer-dist --optimize-autoloader
+      - name: Run multi-process API regression suite
+        run: bash tests/concurrency/run.sh
 
   frontend:
     name: Node / Vite
