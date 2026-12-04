@@ -88,6 +88,7 @@ test('course selector follows every page', async () => {
     const requests = [];
     globalThis.fetch = async url => {
         requests.push(url);
+        assert.ok(url.startsWith('/api/admin/courses/options?page='));
         const page = Number(new URL(url, 'https://example.test').searchParams.get('page'));
         return json({ data: [{ id: page }], last_page: 3 });
     };

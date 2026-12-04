@@ -12,11 +12,17 @@ class CourseController extends Controller
 {
     public function index(): JsonResponse
     {
-        $courses = Course::withCount(['lessons', 'enrollments'])
-            ->latest()
+        $courses = Course::withCount(['lessons', 'enrollments' => fn ($query) => $query->whereHas('user', fn ($user) => $user->students())])
+            ->latest()->orderByDesc('id')
             ->paginate(15);
 
         return response()->json($courses);
+    }
+
+    public function options(): JsonResponse
+    {
+        return response()->json(Course::query()->select(['id', 'title', 'description', 'is_active'])
+            ->orderBy('id')->paginate(100));
     }
 
     public function store(StoreCourseRequest $request): JsonResponse
@@ -53,9 +59,9 @@ class CourseController extends Controller
 
     public function students(Course $course): JsonResponse
     {
-        $students = $course->students()
+        $students = $course->students()->students()
             ->select('users.id', 'users.name', 'users.phone', 'users.student_code', 'users.is_active')
-            ->get();
+            ->orderBy('users.id')->get();
 
         return response()->json($students);
     }
