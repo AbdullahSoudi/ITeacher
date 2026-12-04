@@ -4,9 +4,39 @@
 
 ITeacher brings student accounts, course enrollment, video lessons and progress tracking into a single Arabic, right-to-left web application. Teachers manage their classes through an admin dashboard, while students access only their assigned active courses.
 
-[Features](#features) · [Architecture](#architecture) · [Getting started](#getting-started) · [API](#api-overview) · [Testing](#testing-and-quality-gates) · [Deployment](#deployment)
+[**Live Demo — try it now**](https://iteacher-demo-demo.up.railway.app/) · [Features](#features) · [Architecture](#architecture) · [Getting started](#getting-started) · [API](#api-overview) · [Testing](#testing-and-quality-gates) · [Deployment](#deployment)
 
-> **Release status:** The integrated remediation branch has passed automated verification. See the [verified CI run](https://github.com/AbdullahSoudi/ITeacher/actions/runs/47416004074) for commit `925f58c` and the [release acceptance record](docs/REMEDIATION-STATUS.md). This is a release candidate, not a deployed production service.
+> **Portfolio release:** Real full-stack public demo on Railway, with synthetic data and read-only domain access. [CI evidence](https://github.com/AbdullahSoudi/ITeacher/actions/runs/47420891696) · [Engineering review](docs/REMEDIATION-STATUS.md). The application has not been deployed with real student data.
+
+## Live demo
+
+**[Open ITeacher on Railway](https://iteacher-demo-demo.up.railway.app/)** — choose Teacher or Student, no credentials needed.
+
+The public showcase runs the real Laravel API and React interface with fictional SQLite data. It intentionally disables domain writes (including password resets, enrollment changes and progress updates) on the server. The full application supports these actions locally with authorized accounts. The demo can sleep between visits; its first request may take longer, and availability is subject to the hosting plan.
+
+See [demo design and safety](docs/DEMO.md).
+
+## Application preview
+
+Real Chromium screenshots of the [deployed demo](https://iteacher-demo-demo.up.railway.app/) with fictional data, captured in [live verification run 47421268717](https://github.com/AbdullahSoudi/ITeacher/actions/runs/47421268717).
+
+![ITeacher welcome page and one-click role selection](docs/screenshots/01-welcome.jpg)
+
+| Teacher dashboard | Student courses |
+| --- | --- |
+| ![Teacher dashboard with real database metrics](docs/screenshots/02-teacher-dashboard.jpg) | ![Student course catalog and progress tracking](docs/screenshots/05-student-courses.jpg) |
+
+## Engineering highlights
+
+| Area | Implementation |
+| --- | --- |
+| Authorization | Sanctum HttpOnly sessions, CSRF, role middleware, resource policies, account-version revocation |
+| Data integrity | Transactional student-code allocation, unique constraints, bulk enrollment and idempotent completion |
+| Performance | SQL aggregates, supporting indexes, paginated projections, lazy-loaded React routes |
+| Quality | 59 PHP tests, 35 JavaScript tests, Chromium regressions, 56 concurrent HTTP requests and blocking dependency audits |
+| Delivery | Multi-stage Docker build, Apache public document root, Railway HTTPS demo and release runbook |
+
+See the [portfolio verification record](docs/portfolio-verification.md) for commit-specific test evidence and demo limitations.
 
 ## Features
 
@@ -135,10 +165,10 @@ git clone https://github.com/AbdullahSoudi/ITeacher.git
 cd ITeacher
 ```
 
-While the remediation PRs are still open, switch to the integrated candidate to use the implementation described here:
+While the integrated portfolio release is under review, switch to its branch to use the implementation described here:
 
 ```bash
-git switch feat/p07-session-and-release-hardening
+git switch demo/railway-portfolio
 composer install
 npm ci
 ```
@@ -278,11 +308,11 @@ CI checks PHP syntax, application migrations, frontend build, dependency advisor
 
 ### Verified release-candidate snapshot
 
-The following results are recorded for [commit 925f58c](https://github.com/AbdullahSoudi/ITeacher/commit/925f58c9ea04dc1ac0c1f6cf1d2c35ad1b9d59fc) in [CI run 47416004074](https://github.com/AbdullahSoudi/ITeacher/actions/runs/47416004074):
+The following results are recorded for [commit d66d6c1](https://github.com/AbdullahSoudi/ITeacher/commit/d66d6c184bc0cff5ec23a16132adbffdadb4ace4) in [CI run 47420891696](https://github.com/AbdullahSoudi/ITeacher/actions/runs/47420891696):
 
 | Check | Result |
 | --- | --- |
-| Backend tests | 55 passed (195 assertions) |
+| Backend tests | 59 passed (215 assertions) |
 | Frontend tests | 35 passed |
 | Chromium browser scenarios | 9 passed |
 | Concurrent HTTP requests | 56 processed with expected results and verified database invariants |

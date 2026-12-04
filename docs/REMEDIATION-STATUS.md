@@ -28,3 +28,7 @@ Commit `925f58c` passed all four CI jobs: 55 backend tests (195 assertions), 35 
 - Continue incremental admin feature decomposition and lint/static analysis beyond the added PHP syntax gate as project complexity warrants.
 
 No production deployment, real-data migration, credential rotation, history rewrite or main merge has been performed.
+
+## Portfolio release
+
+The isolated public demo is implemented on `demo/railway-portfolio` (PR #8). [CI 47420891696](https://github.com/AbdullahSoudi/ITeacher/actions/runs/47420891696) passed all four jobs on `d66d6c1`: 59 backend tests (215 assertions), 35 frontend tests, nine local Chromium scenarios, 56 concurrent requests and zero reported dependency advisories. The real application is hosted in a synthetic, read-only demo environment, not a real-student production environment. See [portfolio verification](portfolio-verification.md).

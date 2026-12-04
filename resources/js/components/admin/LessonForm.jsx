@@ -1,3 +1,4 @@
+import { isDemoMode } from '../../utils/demo.js';
 import { useDialogFocus } from '../../hooks/useDialogFocus.js';
 import { useState, useEffect, useId } from 'react';
 import { validateYouTubeUrl } from '../../api/admin/lessons';
@@ -67,6 +68,7 @@ export default function LessonForm({
 
     const handleSubmit = (e) => {
         e.preventDefault();
+        if (isDemoMode()) return;
         const newErrors = {};
 
         if (!formData.title.trim()) {
@@ -116,6 +118,7 @@ export default function LessonForm({
                 </h2>
 
                 <form onSubmit={handleSubmit} className="space-y-4">
+                    {isDemoMode() && <p className="rounded-lg bg-indigo-50 p-3 text-sm text-indigo-800">يمكنك تجربة النموذج؛ الحفظ معطّل في نسخة العرض.</p>}
                     <div>
                         <label htmlFor={titleId + '-title'} className="block text-sm font-medium text-gray-700 mb-1.5">
                             عنوان الدرس
@@ -212,7 +215,7 @@ export default function LessonForm({
                         </button>
                         <button
                             type="submit"
-                            disabled={isLoading}
+                            disabled={isLoading || isDemoMode()}
                             className="flex-1 px-4 py-3 rounded-lg bg-indigo-600 text-white text-sm font-medium
                                 hover:bg-indigo-700 disabled:opacity-50 transition-colors"
                         >

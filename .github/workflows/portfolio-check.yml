@@ -1,0 +1,47 @@
+name: Portfolio / Live demo
+on:
+  workflow_dispatch:
+  push:
+    branches: ["demo/railway-portfolio"]
+    paths: ["docs/portfolio-recheck.txt"]
+permissions:
+  contents: read
+jobs:
+  public-demo:
+    name: Verify live HTTPS demo
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install pinned browser tooling
+        run: |
+          npm install --prefix tests/browser --no-save --no-package-lock --no-audit --no-fund playwright@1.58.2
+          tests/browser/node_modules/.bin/playwright install --with-deps chromium
+      - name: Verify deployed application and capture screenshots
+        run: node tests/browser/public-demo.mjs
+      - name: Upload real screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: iteach-er-live-demo-screenshots
+          path: demo-screenshots/*.jpg
+          if-no-files-found: ignore
+          retention-days: 30
+      - name: Export three public synthetic-data thumbnails
+        run: |
+          python3 - <<'PY'
+          import base64, hashlib, json
+          from pathlib import Path
+          for name in ['01-welcome', '02-teacher-dashboard', '05-student-courses']:
+              raw = (Path('demo-screenshots') / (name + '.jpg')).read_bytes()
+              encoded = base64.b64encode(raw).decode('ascii')
+              chunks = [encoded[i:i+1500] for i in range(0, len(encoded), 1500)]
+              print('SCREENSHOT_META ' + json.dumps({'name': name, 'bytes': len(raw), 'chunks': len(chunks), 'sha256': hashlib.sha256(raw).hexdigest()}))
+              for index, chunk in enumerate(chunks):
+                  print('SCREENSHOT_DATA ' + json.dumps({'name': name, 'index': index, 'text': chunk}))
+          PY

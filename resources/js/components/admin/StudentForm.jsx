@@ -1,3 +1,4 @@
+import { isDemoMode } from '../../utils/demo.js';
 import { useDialogFocus } from '../../hooks/useDialogFocus.js';
 import { useState, useEffect, useId } from 'react';
 
@@ -48,6 +49,7 @@ export default function StudentForm({
 
     const handleSubmit = (e) => {
         e.preventDefault();
+        if (isDemoMode()) return;
         const newErrors = {};
 
         if (!formData.name.trim()) {
@@ -87,6 +89,7 @@ export default function StudentForm({
                 </h2>
 
                 <form onSubmit={handleSubmit} className="space-y-4">
+                    {isDemoMode() && <p className="rounded-lg bg-indigo-50 p-3 text-sm text-indigo-800">يمكنك تجربة النموذج؛ الحفظ معطّل في نسخة العرض.</p>}
                     <div>
                         <label htmlFor={titleId + '-name'} className="block text-sm font-medium text-gray-700 mb-1.5">
                             الاسم
@@ -156,7 +159,7 @@ export default function StudentForm({
                         </button>
                         <button
                             type="submit"
-                            disabled={isLoading}
+                            disabled={isLoading || isDemoMode()}
                             className="flex-1 px-4 py-3 rounded-lg bg-indigo-600 text-white text-sm font-medium
                                 hover:bg-indigo-700 disabled:opacity-50 transition-colors"
                         >

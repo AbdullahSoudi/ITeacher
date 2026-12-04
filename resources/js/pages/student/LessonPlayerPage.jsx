@@ -1,3 +1,4 @@
+import { isDemoMode } from '../../utils/demo.js';
 import { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { fetchLesson } from '../../api/student/lessons';
@@ -35,7 +36,7 @@ function LessonPlayer({ id }) {
   }, [id, attempt]);
 
   const handleMarkComplete = async () => {
-    if (!lesson || lesson.is_completed || marking) return;
+    if (!lesson || lesson.is_completed || marking || isDemoMode()) return;
 
     setMarking(true);
     try {
@@ -186,9 +187,10 @@ function LessonPlayer({ id }) {
         </div>
 
         {/* Mark Complete Button */}
+        {isDemoMode() && <p className="mb-2 text-sm text-slate-600">تسجيل التقدم معطّل في نسخة العرض.</p>}
         <button
           onClick={handleMarkComplete}
-          disabled={lesson.is_completed || marking}
+          disabled={lesson.is_completed || marking || isDemoMode()}
           className={`flex-1 md:flex-none px-8 py-3 flex items-center justify-center gap-2 rounded-lg font-medium transition-colors order-1 md:order-2
             ${
               lesson.is_completed

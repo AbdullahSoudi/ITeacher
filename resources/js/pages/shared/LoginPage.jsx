@@ -2,6 +2,8 @@ import { useState } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import Button from '../../components/ui/Button';
+import { isDemoMode } from '../../utils/demo.js';
+import DemoLanding from '../../components/demo/DemoLanding.jsx';
 
 export default function LoginPage() {
     const { user, loading, error, login, verificationFailed, verifySession } = useAuth();
@@ -32,7 +34,18 @@ export default function LoginPage() {
         }
     };
 
+    const demo = isDemoMode();
+    const enterDemo = async (role) => {
+        setLocalError('');
+        try {
+            const account = await login(role, '');
+            navigate(account.role === 'admin' ? '/admin/dashboard' : '/student/courses', { replace: true });
+        } catch (err) { setLocalError(err.message); }
+    };
     const displayError = localError || error;
+
+    if (demo) return <DemoLanding onEnter={enterDemo} loading={loading} error={displayError}
+        verificationFailed={verificationFailed} onRetry={() => { setLocalError(''); verifySession(); }} />;
 
     return (
         <div className="min-h-screen bg-slate-50 flex items-center justify-center p-4" dir="rtl">

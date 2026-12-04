@@ -2,6 +2,7 @@ import { useDialogFocus } from '../../hooks/useDialogFocus.js';
 import { useState, useEffect, useRef } from 'react';
 import { Outlet, NavLink, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
+import { isDemoMode } from '../../utils/demo.js';
 
 const adminNavItems = [
     {
@@ -171,6 +172,7 @@ export default function AppShell() {
 
                 {/* Page content */}
                 <main className="flex-1 p-4 lg:p-6 max-w-6xl w-full mx-auto">
+                    {isDemoMode() && <div className="mb-5 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-indigo-200 bg-indigo-50 p-3 text-sm text-indigo-800"><span>نسخة عرض · بيانات وهمية · حفظ التعديلات معطّل.</span><button type="button" disabled={loggingOut} onClick={handleLogout} className="font-bold underline">تغيير وضع العرض</button></div>}
                     {error && <div role="alert" className="mb-4 rounded-lg bg-red-50 p-3 text-red-700">{error}</div>}
                     <Outlet />
                 </main>
