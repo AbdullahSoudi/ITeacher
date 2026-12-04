@@ -13,6 +13,11 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->statefulApi();
+        // Only the isolated Railway demo is behind a managed HTTPS proxy.
+        if (env('ITEACHER_DEMO', false)) {
+            $middleware->trustProxies(at: '*', headers: \Illuminate\Http\Request::HEADER_X_FORWARDED_FOR | \Illuminate\Http\Request::HEADER_X_FORWARDED_PROTO | \Illuminate\Http\Request::HEADER_X_FORWARDED_PORT);
+        }
+        $middleware->append(\App\Http\Middleware\ProtectPublicDemo::class);
         $middleware->append(\App\Http\Middleware\SecurityHeaders::class);
         $middleware->alias([
             'active'  => \App\Http\Middleware\EnsureUserIsActive::class,

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import Button from '../../components/ui/Button';
+import { isDemoMode } from '../../utils/demo.js';
 
 export default function LoginPage() {
     const { user, loading, error, login, verificationFailed, verifySession } = useAuth();
@@ -32,6 +33,14 @@ export default function LoginPage() {
         }
     };
 
+    const demo = isDemoMode();
+    const enterDemo = async (role) => {
+        setLocalError('');
+        try {
+            const account = await login(role, '');
+            navigate(account.role === 'admin' ? '/admin/dashboard' : '/student/courses', { replace: true });
+        } catch (err) { setLocalError(err.message); }
+    };
     const displayError = localError || error;
 
     return (
@@ -46,7 +55,7 @@ export default function LoginPage() {
 
                 {/* Card */}
                 <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-8">
-                    <h2 className="text-xl font-bold text-gray-900 mb-6">تسجيل الدخول</h2>
+                    <h2 className="text-xl font-bold text-gray-900 mb-6">{demo ? 'جرب المنصة' : 'تسجيل الدخول'}</h2>
 
                     {displayError && (
                         <div role="alert" className="mb-4 p-3 rounded-lg bg-red-50 border border-red-200 text-sm text-red-700">
@@ -61,7 +70,12 @@ export default function LoginPage() {
                         </button>
                     )}
 
-                    <form onSubmit={handleSubmit} className="space-y-4">
+                    {demo ? <div className="space-y-3">
+                        <p className="text-sm text-gray-600">نسخة عرض حية تعمل بنفس Laravel API وقاعدة بيانات وهمية. يمكنك استكشاف الواجهات؛ حفظ التعديلات غير متاح.</p>
+                        <Button type="button" className="w-full justify-center py-3" disabled={loading} onClick={() => enterDemo('admin')}>تجربة لوحة المعلم · Admin Demo</Button>
+                        <Button type="button" className="w-full justify-center py-3" disabled={loading} onClick={() => enterDemo('student')}>تجربة حساب الطالب · Student Demo</Button>
+                        <a className="block text-center text-sm text-indigo-700 underline mt-4" href="https://github.com/AbdullahSoudi/ITeacher">Source code on GitHub</a>
+                    </div> : <form onSubmit={handleSubmit} className="space-y-4">
                         <div>
                             <label htmlFor="login-identifier" className="block text-sm font-medium text-gray-700 mb-1.5">
                                 الكود / البريد الإلكتروني
@@ -107,10 +121,10 @@ export default function LoginPage() {
                         >
                             {loading ? 'جاري تسجيل الدخول...' : 'دخول'}
                         </Button>
-                    </form>
+                    </form>}
 
                     <p className="text-center text-xs text-gray-400 mt-6">
-                        لا يوجد تسجيل ذاتي — يتم إنشاء الحسابات من المدير
+                        {demo ? 'Live Demo · بيانات افتراضية فقط' : 'لا يوجد تسجيل ذاتي — يتم إنشاء الحسابات من المدير'}
                     </p>
                 </div>
             </div>

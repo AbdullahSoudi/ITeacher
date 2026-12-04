@@ -1,4 +1,5 @@
 import { apiRequest } from './client.js';
+import { isDemoMode } from '../utils/demo.js';
 
 async function csrf() {
     const response = await fetch('/sanctum/csrf-cookie', {
@@ -9,6 +10,9 @@ async function csrf() {
 
 export async function login(identifier, password) {
     await csrf();
+    if (isDemoMode() && ['admin', 'student'].includes(identifier)) {
+        return apiRequest('POST', '/auth/demo', { role: identifier }, { notify: false });
+    }
     return apiRequest('POST', '/auth/session', { identifier, password }, { notify: false });
 }
 
