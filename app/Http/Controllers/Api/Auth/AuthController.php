@@ -46,7 +46,7 @@ class AuthController extends Controller
                 'role'         => $user->role,
                 'student_code' => $user->student_code,
             ],
-        ]);
+        ])->header('Cache-Control', 'no-store, private');
     }
 
     public function logout(Request $request)

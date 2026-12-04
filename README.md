@@ -114,10 +114,10 @@ On logout the backend deletes the token (`204 No Content`) and the frontend clea
 
 On `401` the API client clears the stored token automatically.
 
-Tokens do not expire (Sanctum `expiration: null`).
+Bearer tokens expire 720 minutes (12 hours) after issuance. Disabling or deleting a student, or resetting a student's password, revokes all of that student's tokens. Protected routes also reject inactive accounts on every request.
 
 Route protection is enforced on two levels:
-- **Backend** — `auth:sanctum` + `admin` or `student` middleware on every protected route
+- **Backend** — `auth:sanctum` + `active` + `admin` or `student` middleware on every protected route
 - **Frontend** — `ProtectedRoute` component checks `user.role`; wrong role renders `AccessDeniedPage`
 
 ---
@@ -262,7 +262,7 @@ SESSION_DRIVER=file
 CACHE_STORE=file
 
 ADMIN_EMAIL=admin@iteacher.test
-ADMIN_PASSWORD=YourSecurePassword
+ADMIN_PASSWORD= # set your own strong password before seeding
 ```
 
 ```bash
@@ -300,16 +300,7 @@ composer dev
 
 ## Default Credentials
 
-The admin account is created by `AdminSeeder` using the values in `.env`. No credentials are hardcoded in the codebase.
-
-For a default local setup using the example values:
-
-| Field | Value |
-|---|---|
-| Login identifier | `admin@iteacher.test` |
-| Password | `Admin@123456` |
-
-Change `ADMIN_EMAIL` and `ADMIN_PASSWORD` in `.env` before sharing the project or deploying.
+The admin account is created by `AdminSeeder` using the values in `.env`. Set a unique `ADMIN_EMAIL` and strong `ADMIN_PASSWORD` before seeding. Do not use credentials from old examples, and rotate any credentials previously committed to Git.
 
 ---
 
@@ -345,7 +336,7 @@ Generic components (Button, Card, Badge, Toast, ConfirmDialog, EmptyState, Loadi
 - No payment or subscription system.
 - No public student registration — the admin creates all student accounts.
 - Single admin account only.
-- Sanctum tokens never expire; there is no refresh token mechanism.
+- Bearer tokens expire after 12 hours; there is no refresh token mechanism. Browser storage is a remaining security-hardening item.
 - Lessons support YouTube URLs only — no file uploads or other video providers.
 - No email notifications (mailer is set to `log` driver).
 - No student-facing search or filtering.
