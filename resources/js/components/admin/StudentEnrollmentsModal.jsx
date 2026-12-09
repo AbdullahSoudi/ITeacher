@@ -5,7 +5,7 @@ import {
   enrollStudentInCourses,
   revokeEnrollment
 } from '../../api/admin/enrollments';
-import { MAX_COURSES_PER_ENROLLMENT, canSelectCourse, toggleCourseSelection, createEnrollmentLoader } from './enrollmentState.js';
+import { MAX_COURSES_PER_ENROLLMENT, canSelectCourse, toggleCourseSelection, retainAvailableSelections, createEnrollmentLoader } from './enrollmentState.js';
 import Toast from '../ui/Toast';
 import ConfirmDialog from '../ui/ConfirmDialog';
 
@@ -20,15 +20,39 @@ function EnrollmentPanel({ student, onClose, onEnrollmentChange }) {
   const [selectedCourseIds, setSelectedCourseIds] = useState([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(null);
+  const [catalog, setCatalog] = useState({ loaded: 0, total: null, hasMore: false });
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [moreError, setMoreError] = useState(null);
   const [revoking, setRevoking] = useState(false);
   const [loadingEnroll, setLoadingEnroll] = useState(false);
   const [toast, setToast] = useState(null);
   const [confirmDialog, setConfirmDialog] = useState(null);
   const [loader] = useState(createEnrollmentLoader);
   const mounted = useRef(false);
+  const moreFocus = useRef(null);
+  const moreButton = useRef(null);
+  const availableHeading = useRef(null);
   const selectionHelpId = useId();
+  const catalogStatusId = useId();
+  const courseListId = useId();
 
   const dialogRef = useDialogFocus(true, onClose, loadingEnroll || revoking || Boolean(confirmDialog));
+
+  useEffect(() => {
+    if (confirmDialog) {
+      moreFocus.current = null;
+      return;
+    }
+    if (loadingMore || loadingEnroll || revoking || !moreFocus.current) return;
+    const { newIds, trigger } = moreFocus.current;
+    moreFocus.current = null;
+    // A completed page must not move focus after the user chose another
+    // control. On the final page the trigger is removed from the DOM.
+    if (document.activeElement !== trigger && (trigger.isConnected || document.activeElement !== document.body)) return;
+    const firstNew = [...(dialogRef.current?.querySelectorAll('input[data-course-id]') || [])]
+      .find(input => newIds.has(Number(input.dataset.courseId)) && !input.disabled);
+    (firstNew || moreButton.current || availableHeading.current)?.focus();
+  }, [availableCourses, loadingMore, loadingEnroll, revoking, confirmDialog]);
 
   // Load enrollments and available courses
   useEffect(() => {
@@ -40,23 +64,59 @@ function EnrollmentPanel({ student, onClose, onEnrollmentChange }) {
     };
   }, [student.id, loader]);
 
+  const showData = ({ enrolled, available, catalog: nextCatalog }) => {
+    setEnrolledCourses(enrolled);
+    setAvailableCourses(available);
+    setCatalog(nextCatalog);
+    setSelectedCourseIds(previous => retainAvailableSelections(previous, available));
+  };
+
   const loadData = async () => {
     if (!mounted.current) return;
     const request = loader.load(student.id);
+    moreFocus.current = null;
     setLoading(true);
     setLoadError(null);
+    setLoadingMore(false);
+    setMoreError(null);
     try {
-      const { enrolled, available } = await request.promise;
+      const data = await request.promise;
       if (!request.isCurrent()) return;
-      setEnrolledCourses(enrolled);
-      setAvailableCourses(available);
-      setSelectedCourseIds([]);
+      showData(data);
     } catch (error) {
       if (request.isCurrent() && error.name !== 'AbortError') {
         setLoadError(error.message || 'فشل تحميل البيانات');
       }
     } finally {
       if (request.isCurrent()) setLoading(false);
+    }
+  };
+
+  const loadMore = async () => {
+    if (loadingMore || loadingEnroll || revoking) return;
+    const request = loader.loadMore();
+    if (!request) return;
+    moreFocus.current = null;
+    setLoadingMore(true);
+    setMoreError(null);
+    try {
+      const data = await request.promise;
+      if (!request.isCurrent()) return;
+      const previousIds = new Set(availableCourses.map(course => course.id));
+      if (document.activeElement === moreButton.current) {
+        moreFocus.current = {
+          trigger: moreButton.current,
+          newIds: new Set(data.available.filter(course => !previousIds.has(course.id)).map(course => course.id)),
+        };
+      }
+      showData(data);
+    } catch (error) {
+      if (request.isCurrent() && error.name !== 'AbortError') {
+        if (document.activeElement === moreButton.current) moreFocus.current = { trigger: moreButton.current, newIds: new Set() };
+        setMoreError(error.message || 'تعذر تحميل المزيد من الكورسات');
+      }
+    } finally {
+      if (request.isCurrent()) setLoadingMore(false);
     }
   };
 
@@ -159,8 +219,9 @@ function EnrollmentPanel({ student, onClose, onEnrollmentChange }) {
           {/* Content */}
           <div className="p-6 space-y-8">
             {loading ? (
-              <div className="flex justify-center py-8">
-                <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600" />
+              <div role="status" className="flex items-center justify-center gap-3 py-8">
+                <div aria-hidden="true" className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600" />
+                <p>جاري تحميل الكورسات...</p>
               </div>
             ) : loadError ? (
               <div role="alert" className="text-center py-8">
@@ -207,18 +268,23 @@ function EnrollmentPanel({ student, onClose, onEnrollmentChange }) {
 
                 {/* Available Courses Section */}
                 <div className="border-t pt-8">
-                  <h3 className="text-lg font-semibold text-gray-900 mb-4 text-right">
-                    الكورسات المتاحة ({availableCourses.length})
+                  <h3 ref={availableHeading} tabIndex={-1} className="text-lg font-semibold text-gray-900 mb-4 text-right">
+                    الكورسات المتاحة المعروضة ({availableCourses.length})
                   </h3>
                   <p id={selectionHelpId} role="status" className="mb-4 text-sm text-gray-600 text-right">
                     اختر حتى {MAX_COURSES_PER_ENROLLMENT} كورس في الطلب الواحد. المحدد: {selectedCourseIds.length} / {MAX_COURSES_PER_ENROLLMENT}
                   </p>
+                  <p id={catalogStatusId} role="status" className="mb-4 text-sm text-gray-600 text-right">
+                    {catalog.total === null ? `تم عرض ${catalog.loaded} كورس من القائمة.` : `تم عرض ${catalog.loaded} من ${catalog.total} كورس من القائمة.`}
+                    {' '}تُستبعد الكورسات المسجلة من الاختيارات.
+                    {catalog.hasMore && ' توجد كورسات أخرى يمكنك عرضها.'}
+                  </p>
+                  <div id={courseListId}>
                   {availableCourses.length === 0 ? (
                     <p className="text-gray-500 text-center py-4">
-                      الطالب مسجل بالفعل في جميع الكورسات
+                      {catalog.hasMore ? 'لا توجد كورسات جديدة في الجزء المعروض. استخدم «عرض المزيد من الكورسات» لاستعراض البقية.' : 'لا توجد كورسات أخرى للتسجيل.'}
                     </p>
                   ) : (
-                    <>
                       <div className="space-y-2 mb-4">
                         {availableCourses.map(course => (
                           <label
@@ -227,8 +293,9 @@ function EnrollmentPanel({ student, onClose, onEnrollmentChange }) {
                           >
                             <input
                               type="checkbox"
+                              data-course-id={course.id}
                               checked={selectedCourseIds.includes(course.id)}
-                              disabled={!canSelectCourse(selectedCourseIds, course.id)}
+                              disabled={loadingEnroll || revoking || !canSelectCourse(selectedCourseIds, course.id)}
                               aria-describedby={selectionHelpId}
                               onChange={() => handleSelectCourse(course.id)}
                               className="h-4 w-4 text-blue-600 rounded focus:ring-blue-500"
@@ -244,8 +311,25 @@ function EnrollmentPanel({ student, onClose, onEnrollmentChange }) {
                           </label>
                         ))}
                       </div>
-
-                      {/* Bulk Enroll Button */}
+                  )}
+                  </div>
+                  {moreError && <p role="alert" className="mb-3 text-sm text-red-700">{moreError}</p>}
+                  {catalog.hasMore && <button
+                    type="button"
+                    ref={moreButton}
+                    onClick={loadMore}
+                    disabled={loadingEnroll || revoking}
+                    aria-disabled={loadingMore || loadingEnroll || revoking}
+                    aria-describedby={catalogStatusId}
+                    aria-controls={courseListId}
+                    className="w-full mb-4 py-2 px-4 border border-blue-300 text-blue-700 rounded-lg hover:bg-blue-50 aria-disabled:opacity-50 aria-disabled:cursor-not-allowed"
+                  >
+                    {moreError ? 'إعادة تحميل المزيد من الكورسات' : 'عرض المزيد من الكورسات'}
+                  </button>}
+                  <p role="status" className={loadingMore ? 'mb-4 text-sm text-gray-600' : 'sr-only'}>
+                    {loadingMore ? 'جاري تحميل المزيد من الكورسات...' : ''}
+                  </p>
+                  {availableCourses.length > 0 && (
                       <button
                         onClick={handleEnrollCourses}
                         disabled={selectedCourseIds.length === 0 || loadingEnroll || isDemoMode()}
@@ -253,7 +337,6 @@ function EnrollmentPanel({ student, onClose, onEnrollmentChange }) {
                       >
                         {loadingEnroll ? 'جاري التسجيل...' : `تسجيل (${selectedCourseIds.length})`}
                       </button>
-                    </>
                   )}
                 </div>
               </>

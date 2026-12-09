@@ -35,12 +35,20 @@ const second = await adminApi('POST', '/admin/courses/' + course.id + '/lessons'
     title: 'Browser Lesson Two', youtube_url: 'https://youtu.be/lmnopqrstuv', order: 2,
 });
 await adminApi('POST', '/admin/students/' + student.id + '/enroll', { course_ids: [course.id] });
-for (let i = 1; i <= 16; i++) {
+for (let i = 1; i <= 106; i++) {
     await adminApi('POST', '/admin/courses', { title: 'Browser Extra ' + String(i).padStart(2, '0'), is_active: true });
 }
-const secondPage = await adminApi('GET', '/admin/courses?page=2');
+const firstPage = await adminApi('GET', '/admin/courses/options?page=1');
+const secondPage = await adminApi('GET', '/admin/courses/options?page=2');
 const extra = secondPage.data.find(item => item.id !== course.id);
-assert.ok(extra, 'A non-enrolled course must exist on page two');
+assert.ok(extra, 'A non-enrolled course must exist beyond the first 100 options');
+assert.equal(firstPage.data.length, 100);
+const { student: fullyEnrolledStudent } = await adminApi('POST', '/admin/students', {
+    name: 'Browser Enrolled Page', phone: '0501234569',
+});
+await adminApi('POST', '/admin/students/' + fullyEnrolledStudent.id + '/enroll', {
+    course_ids: firstPage.data.map(item => item.id),
+});
 
 const browser = await chromium.launch();
 const uncaught = [];
@@ -62,6 +70,10 @@ async function login(page, identifier, password, expectedPath) {
     await page.waitForURL(base + expectedPath);
 }
 const visible = locator => locator.waitFor({ state: 'visible' });
+// Let post-commit focus effects run before checking that focus stayed put.
+const afterPaint = page => page.evaluate(() => new Promise(resolve => {
+    requestAnimationFrame(() => requestAnimationFrame(resolve));
+}));
 
 try {
     const studentPage = await newPage();
@@ -155,9 +167,17 @@ try {
     await login(adminPage, adminEmail, adminPassword, '/admin/dashboard');
     await adminPage.getByRole('link', { name: 'الطلاب', exact: true }).click();
     const row = adminPage.getByRole('row').filter({ hasText: student.name });
+    const catalogRequests = [];
+    adminPage.on('request', request => {
+        const url = new URL(request.url());
+        if (url.pathname === '/api/admin/courses/options') catalogRequests.push(Number(url.searchParams.get('page')));
+    });
     await row.getByRole('button', { name: 'تسجيل', exact: true }).click();
     const modal = adminPage.getByRole('dialog', { name: 'تسجيل الكورسات', exact: true });
     await visible(modal.getByText(course.title, { exact: true }));
+    await visible(modal.getByRole('status').filter({ hasText: `تم عرض 100 من ${secondPage.total}` }));
+    assert.deepEqual(catalogRequests, [1], 'Opening must not traverse later options pages');
+    assert.equal(await modal.getByRole('checkbox', { name: extra.title, exact: true }).count(), 0);
     await modal.getByRole('button', { name: 'إلغاء التسجيل', exact: true }).click();
     const confirmation = adminPage.getByRole('dialog', { name: 'إلغاء تسجيل كورس', exact: true });
     await visible(confirmation);
@@ -168,14 +188,119 @@ try {
     // Playwright's actionability check fails if this confirmation is covered.
     await confirmation.getByRole('button', { name: 'تأكيد', exact: true }).click();
     await visible(modal.getByText('الكورسات المسجلة (0)', { exact: true }));
+    assert.deepEqual(catalogRequests, [1], 'Revocation should reuse the loaded catalog page');
+    const originalChoice = modal.getByRole('checkbox', { name: course.title, exact: true });
+    await originalChoice.check();
+
+    // Hold one later-page failure so loading feedback and retained choices are
+    // observable, then retry through the real API without refetching page one.
+    const nextOptions = '**/api/admin/courses/options?page=2';
+    let releaseMore;
+    const holdMore = new Promise(resolve => { releaseMore = resolve; });
+    let releaseRetry;
+    const holdRetry = new Promise(resolve => { releaseRetry = resolve; });
+    let attempts = 0;
+    await adminPage.route(nextOptions, async route => {
+        if (++attempts !== 1) {
+            await holdRetry;
+            return route.continue();
+        }
+        await holdMore;
+        await route.fulfill({ status: 503, contentType: 'application/json', body: '{}' });
+    });
+    try {
+        const more = modal.getByRole('button', { name: 'عرض المزيد من الكورسات', exact: true });
+        await more.focus();
+        const started = adminPage.waitForRequest(request => request.url().endsWith('/admin/courses/options?page=2'));
+        await more.press('Enter');
+        await started;
+        await visible(modal.getByRole('status').filter({ hasText: 'جاري تحميل المزيد من الكورسات...' }));
+        assert.equal(await more.isDisabled(), true);
+        await adminPage.keyboard.press('Enter');
+        assert.deepEqual(catalogRequests, [1, 2], 'A repeated activation while loading must not duplicate the page request');
+        assert.equal(await originalChoice.isChecked(), true);
+        releaseMore();
+        await visible(modal.getByRole('alert'));
+        const retry = modal.getByRole('button', { name: 'إعادة تحميل المزيد من الكورسات', exact: true });
+        await visible(retry);
+        await adminPage.waitForFunction(() => document.activeElement?.textContent?.trim() === 'إعادة تحميل المزيد من الكورسات');
+        assert.equal(await originalChoice.isChecked(), true);
+        await retry.press('Enter');
+        await visible(modal.getByRole('status').filter({ hasText: 'جاري تحميل المزيد من الكورسات...' }));
+        await originalChoice.focus();
+        releaseRetry();
+        await visible(modal.getByRole('checkbox', { name: extra.title, exact: true }));
+        await afterPaint(adminPage);
+        assert.equal(await originalChoice.evaluate(el => el === document.activeElement), true, 'A delayed page must respect focus moved to another choice');
+        assert.equal(await originalChoice.isChecked(), true);
+        assert.deepEqual(catalogRequests, [1, 2, 2], 'Retry must request only the failed page');
+        assert.equal(await modal.getByRole('button', { name: 'عرض المزيد من الكورسات', exact: true }).count(), 0);
+    } finally {
+        releaseMore();
+        releaseRetry();
+        await adminPage.unroute(nextOptions);
+    }
+    await originalChoice.uncheck();
     await modal.getByRole('checkbox', { name: extra.title, exact: true }).check();
     await modal.getByRole('button', { name: 'تسجيل (1)', exact: true }).click();
     await visible(modal.getByText('الكورسات المسجلة (1)', { exact: true }));
     const enrolled = await adminApi('GET', '/admin/students/' + student.id + '/enrollments');
     assert.deepEqual(enrolled.map(item => item.id), [extra.id]);
-    console.log('PASS: revoke confirmation and enrollment from beyond first page');
+    assert.deepEqual(catalogRequests, [1, 2, 2], 'Enrollment should retain completed catalog pages');
+    console.log('PASS: one-page opening, keyboard load-more retry, retained selection and enrollment beyond 100 options');
 
     await modal.getByRole('button', { name: 'إغلاق', exact: true }).click();
+    await row.getByRole('button', { name: 'تسجيل', exact: true }).click();
+    await visible(modal.getByRole('status').filter({ hasText: `تم عرض 100 من ${secondPage.total}` }));
+    assert.deepEqual(catalogRequests, [1, 2, 2, 1], 'Reopening must fetch a fresh first page');
+    assert.equal(await modal.getByRole('checkbox', { name: extra.title, exact: true }).count(), 0);
+
+    // A late page must not redirect the focus trap to Cancel while the user
+    // is considering a separate revoke confirmation.
+    let releaseBehindConfirmation;
+    const holdBehindConfirmation = new Promise(resolve => { releaseBehindConfirmation = resolve; });
+    await adminPage.route(nextOptions, async route => {
+        await holdBehindConfirmation;
+        await route.continue();
+    });
+    try {
+        const more = modal.getByRole('button', { name: 'عرض المزيد من الكورسات', exact: true });
+        await more.focus();
+        await more.press('Enter');
+        await visible(modal.getByRole('status').filter({ hasText: 'جاري تحميل المزيد من الكورسات...' }));
+        await modal.getByRole('button', { name: 'إلغاء التسجيل', exact: true }).click();
+        await visible(confirmation);
+        await confirmation.getByRole('button', { name: 'إلغاء', exact: true }).focus();
+        await adminPage.keyboard.press('Tab');
+        const confirmAction = confirmation.getByRole('button', { name: 'تأكيد', exact: true });
+        assert.equal(await confirmAction.evaluate(el => el === document.activeElement), true);
+        releaseBehindConfirmation();
+        await visible(modal.getByRole('status').filter({ hasText: `تم عرض ${secondPage.total} من ${secondPage.total}` }));
+        await afterPaint(adminPage);
+        assert.equal(await confirmAction.evaluate(el => el === document.activeElement), true, 'Loading more must not move focus inside or behind a confirmation');
+        await adminPage.keyboard.press('Escape');
+        await confirmation.waitFor({ state: 'hidden' });
+    } finally {
+        releaseBehindConfirmation();
+        await adminPage.unroute(nextOptions);
+    }
+    await modal.getByRole('button', { name: 'إغلاق', exact: true }).click();
+
+    // A page with no available choices must still let the user reach the rest.
+    // Reloading starts from an unfiltered student list.
+    await adminPage.goto(base + '/admin/students');
+    await adminPage.getByRole('row').filter({ hasText: fullyEnrolledStudent.name })
+        .getByRole('button', { name: 'تسجيل', exact: true }).click();
+    await visible(modal.getByText(/لا توجد كورسات جديدة في الجزء المعروض/));
+    assert.equal(await modal.getByRole('checkbox').count(), 0);
+    const moreForEnrolledPage = modal.getByRole('button', { name: 'عرض المزيد من الكورسات', exact: true });
+    await moreForEnrolledPage.focus();
+    await moreForEnrolledPage.press('Enter');
+    await visible(modal.getByRole('checkbox', { name: extra.title, exact: true }));
+    await adminPage.waitForFunction(id => document.activeElement?.dataset.courseId === String(id), extra.id);
+    await modal.getByRole('button', { name: 'إغلاق', exact: true }).click();
+    console.log('PASS: reopening resets loaded pages; fully enrolled first page still exposes later choices');
+
     await row.getByRole('link', { name: student.name, exact: true }).click();
     await visible(adminPage.getByRole('heading', { name: student.name, exact: true }));
     await visible(adminPage.getByText(extra.title, { exact: true }));
