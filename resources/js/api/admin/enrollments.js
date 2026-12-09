@@ -1,21 +1,10 @@
 // API for admin enrollment operations
 import { apiRequest } from '../client.js';
 
-// Lightweight course options omit aggregate counts and paginate 100 at a time.
-export const fetchAvailableCourses = async ({ signal } = {}) => {
-    const courses = [];
-    let page = 1;
-    let lastPage = 1;
-    do {
-        signal?.throwIfAborted();
-        const data = await apiRequest('GET', `/admin/courses/options?page=${page}`, null, { signal });
-        signal?.throwIfAborted();
-        courses.push(...(data.data || []));
-        lastPage = data.last_page ?? 1;
-        page += 1;
-    } while (page <= lastPage);
-    return courses;
-};
+// Fetch one lightweight page (up to 100 courses). The dialog requests later
+// pages only when the user chooses to display more options.
+export const fetchCourseOptionsPage = (page = 1, { signal } = {}) =>
+    apiRequest('GET', `/admin/courses/options?page=${page}`, null, { signal });
 
 // Fetch enrollments for a specific student — backend returns course objects
 export const fetchStudentEnrollments = async (studentId, { signal } = {}) => {

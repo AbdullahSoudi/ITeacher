@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { apiRequest } from '../../resources/js/api/client.js';
 import { getSessionGeneration, advanceSession, clearLegacyStorage, subscribeToInvalidation } from '../../resources/js/api/session.js';
 import { login, logout } from '../../resources/js/api/auth.js';
-import { fetchAvailableCourses } from '../../resources/js/api/admin/enrollments.js';
+import { fetchCourseOptionsPage } from '../../resources/js/api/admin/enrollments.js';
 
 const realFetch = globalThis.fetch;
 beforeEach(() => {
@@ -111,7 +111,7 @@ test('legacy browser token storage is removed without reading it', () => {
     Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: { removeItem(key) { removed = key; }, getItem() { throw new Error('must not read legacy token'); } } });
     try { clearLegacyStorage(); assert.equal(removed, 'iteacher_auth'); } finally { delete globalThis.localStorage; }
 });
-test('course selector follows every lightweight page', async () => {
+test('course options fetch only the requested page and retain pagination metadata', async () => {
     const requests = [];
     globalThis.fetch = async url => {
         requests.push(url);
@@ -119,6 +119,6 @@ test('course selector follows every lightweight page', async () => {
         const page = Number(new URL(url, 'https://example.test').searchParams.get('page'));
         return json({ data: [{ id: page }], last_page: 3 });
     };
-    assert.deepEqual(await fetchAvailableCourses(), [{ id: 1 }, { id: 2 }, { id: 3 }]);
-    assert.equal(requests.length, 3);
+    assert.deepEqual(await fetchCourseOptionsPage(2), { data: [{ id: 2 }], last_page: 3 });
+    assert.deepEqual(requests, ['/api/admin/courses/options?page=2']);
 });
