@@ -1,12 +1,11 @@
 import { isDemoMode } from '../../utils/demo.js';
 import { useDialogFocus } from '../../hooks/useDialogFocus.js';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef, useId } from 'react';
 import {
-  fetchAvailableCourses,
-  fetchStudentEnrollments,
   enrollStudentInCourses,
   revokeEnrollment
 } from '../../api/admin/enrollments';
+import { MAX_COURSES_PER_ENROLLMENT, canSelectCourse, toggleCourseSelection, createEnrollmentLoader } from './enrollmentState.js';
 import Toast from '../ui/Toast';
 import ConfirmDialog from '../ui/ConfirmDialog';
 
@@ -25,42 +24,44 @@ function EnrollmentPanel({ student, onClose, onEnrollmentChange }) {
   const [loadingEnroll, setLoadingEnroll] = useState(false);
   const [toast, setToast] = useState(null);
   const [confirmDialog, setConfirmDialog] = useState(null);
+  const [loader] = useState(createEnrollmentLoader);
+  const mounted = useRef(false);
+  const selectionHelpId = useId();
 
   const dialogRef = useDialogFocus(true, onClose, loadingEnroll || revoking || Boolean(confirmDialog));
 
   // Load enrollments and available courses
   useEffect(() => {
+    mounted.current = true;
     loadData();
-  }, [student.id]);
+    return () => {
+      mounted.current = false;
+      loader.cancel();
+    };
+  }, [student.id, loader]);
 
   const loadData = async () => {
+    if (!mounted.current) return;
+    const request = loader.load(student.id);
     setLoading(true);
     setLoadError(null);
     try {
-      const [enrolled, available] = await Promise.all([
-        fetchStudentEnrollments(student.id),
-        fetchAvailableCourses()
-      ]);
+      const { enrolled, available } = await request.promise;
+      if (!request.isCurrent()) return;
       setEnrolledCourses(enrolled);
-
-      // Filter available courses - exclude already enrolled
-      const enrolledIds = enrolled.map(e => e.id);
-      const filteredAvailable = available.filter(c => !enrolledIds.includes(c.id));
-      setAvailableCourses(filteredAvailable);
+      setAvailableCourses(available);
       setSelectedCourseIds([]);
     } catch (error) {
-      setLoadError(error.message || 'فشل تحميل البيانات');
+      if (request.isCurrent() && error.name !== 'AbortError') {
+        setLoadError(error.message || 'فشل تحميل البيانات');
+      }
     } finally {
-      setLoading(false);
+      if (request.isCurrent()) setLoading(false);
     }
   };
 
   const handleSelectCourse = (courseId) => {
-    setSelectedCourseIds(prev =>
-      prev.includes(courseId)
-        ? prev.filter(id => id !== courseId)
-        : [...prev, courseId]
-    );
+    setSelectedCourseIds(prev => toggleCourseSelection(prev, courseId));
   };
 
   const handleEnrollCourses = async () => {
@@ -75,22 +76,25 @@ function EnrollmentPanel({ student, onClose, onEnrollmentChange }) {
     setLoadingEnroll(true);
     try {
       await enrollStudentInCourses(student.id, selectedCourseIds);
+      if (!mounted.current) return;
       setToast({
         type: 'success',
         message: 'تم تسجيل الكورسات بنجاح'
       });
       // Reload enrollments
       await loadData();
+      if (!mounted.current) return;
       if (onEnrollmentChange) {
         onEnrollmentChange();
       }
     } catch (error) {
+      if (!mounted.current) return;
       setToast({
         type: 'error',
         message: error.message || 'فشل تسجيل الكورسات'
       });
     } finally {
-      setLoadingEnroll(false);
+      if (mounted.current) setLoadingEnroll(false);
     }
   };
 
@@ -102,22 +106,25 @@ function EnrollmentPanel({ student, onClose, onEnrollmentChange }) {
         setRevoking(true);
         try {
           await revokeEnrollment(student.id, course.id);
+          if (!mounted.current) return;
           setToast({
             type: 'success',
             message: 'تم إلغاء التسجيل'
           });
           await loadData();
+          if (!mounted.current) return;
           if (onEnrollmentChange) {
             onEnrollmentChange();
           }
           setConfirmDialog(null);
         } catch (error) {
+          if (!mounted.current) return;
           setToast({
             type: 'error',
             message: error.message || 'فشل إلغاء التسجيل'
           });
         } finally {
-          setRevoking(false);
+          if (mounted.current) setRevoking(false);
         }
       },
       onCancel: () => setConfirmDialog(null),
@@ -203,6 +210,9 @@ function EnrollmentPanel({ student, onClose, onEnrollmentChange }) {
                   <h3 className="text-lg font-semibold text-gray-900 mb-4 text-right">
                     الكورسات المتاحة ({availableCourses.length})
                   </h3>
+                  <p id={selectionHelpId} role="status" className="mb-4 text-sm text-gray-600 text-right">
+                    اختر حتى {MAX_COURSES_PER_ENROLLMENT} كورس في الطلب الواحد. المحدد: {selectedCourseIds.length} / {MAX_COURSES_PER_ENROLLMENT}
+                  </p>
                   {availableCourses.length === 0 ? (
                     <p className="text-gray-500 text-center py-4">
                       الطالب مسجل بالفعل في جميع الكورسات
@@ -218,6 +228,8 @@ function EnrollmentPanel({ student, onClose, onEnrollmentChange }) {
                             <input
                               type="checkbox"
                               checked={selectedCourseIds.includes(course.id)}
+                              disabled={!canSelectCourse(selectedCourseIds, course.id)}
+                              aria-describedby={selectionHelpId}
                               onChange={() => handleSelectCourse(course.id)}
                               className="h-4 w-4 text-blue-600 rounded focus:ring-blue-500"
                             />
