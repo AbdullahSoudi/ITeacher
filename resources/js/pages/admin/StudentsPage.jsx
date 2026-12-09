@@ -192,23 +192,27 @@ export default function StudentsPage() {
             </div>
 
             {/* Search bar */}
-            <form onSubmit={handleSearch} className="flex gap-2">
-                <input
-                    type="text"
-                    value={searchInput}
-                    onChange={(e) => setSearchInput(e.target.value)}
-                    placeholder="ابحث بالاسم أو الهاتف أو الكود..."
-                    className="flex-1 px-4 py-3 rounded-lg border border-gray-200 text-sm
-                        focus:outline-none focus:ring-2 focus:ring-indigo-300 focus:border-indigo-400
-                        transition-all"
-                />
-                <button
-                    type="submit"
-                    className="px-6 py-3 rounded-lg bg-gray-100 text-gray-700 text-sm font-medium
-                        hover:bg-gray-200 transition-colors"
-                >
-                    بحث
-                </button>
+            <form onSubmit={handleSearch} className="space-y-2">
+                <label htmlFor="student-search" className="block text-sm font-medium text-gray-700">البحث عن الطلاب</label>
+                <div className="flex gap-2">
+                    <input
+                        id="student-search"
+                        type="text"
+                        value={searchInput}
+                        onChange={(e) => setSearchInput(e.target.value)}
+                        placeholder="ابحث بالاسم أو الهاتف أو الكود..."
+                        className="min-w-0 flex-1 px-4 py-3 rounded-lg border border-gray-200 text-sm
+                            focus:outline-none focus:ring-2 focus:ring-indigo-300 focus:border-indigo-400
+                            transition-all"
+                    />
+                    <button
+                        type="submit"
+                        className="px-6 py-3 rounded-lg bg-gray-100 text-gray-700 text-sm font-medium
+                            hover:bg-gray-200 transition-colors"
+                    >
+                        بحث
+                    </button>
+                </div>
             </form>
 
             {/* Loading state */}
