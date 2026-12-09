@@ -4,7 +4,7 @@ on:
   push:
     branches: ["main"]
   pull_request:
-    branches: ["main", "fix/p01-security-and-critical-bugs", "fix/p02-data-integrity", "fix/p03-dependency-security", "refactor/p04-backend-architecture", "refactor/p05-frontend-quality", "perf/p06-query-and-payload-efficiency", "feat/p07-session-and-release-hardening"]
+    branches: ["main", "release/portfolio-v1", "fix/p01-security-and-critical-bugs", "fix/p02-data-integrity", "fix/p03-dependency-security", "refactor/p04-backend-architecture", "refactor/p05-frontend-quality", "perf/p06-query-and-payload-efficiency", "feat/p07-session-and-release-hardening"]
 
 jobs:
   backend:
@@ -152,6 +152,14 @@ jobs:
           done
           curl --silent --fail http://127.0.0.1:8000/up > /dev/null
           node tests/browser/regression.mjs
+
+      - name: Upload UI review screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: admin-form-ui-review
+          path: demo-screenshots/
+          if-no-files-found: ignore
 
       - name: Verify production configuration and release caches on test data
         shell: bash

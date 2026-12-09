@@ -1,6 +1,8 @@
 import { isDemoMode } from '../../utils/demo.js';
 import { useDialogFocus } from '../../hooks/useDialogFocus.js';
+import { useFormFeedback } from '../../hooks/useFormFeedback.js';
 import { useState, useEffect, useId } from 'react';
+import FormFeedback from '../ui/FormFeedback.jsx';
 
 export default function CourseForm({
     isOpen,
@@ -14,7 +16,7 @@ export default function CourseForm({
         description: '',
         is_active: true,
     });
-    const [errors, setErrors] = useState({});
+    const { formRef, errors, feedback, resetFeedback, clearFieldError, reportValidation, reportFailure } = useFormFeedback(isLoading);
 
     useEffect(() => {
         if (course) {
@@ -30,8 +32,8 @@ export default function CourseForm({
                 is_active: true,
             });
         }
-        setErrors({});
-    }, [course, isOpen]);
+        resetFeedback();
+    }, [course, isOpen, resetFeedback]);
 
     const handleChange = (e) => {
         const { name, value, type, checked } = e.target;
@@ -39,17 +41,13 @@ export default function CourseForm({
             ...prev,
             [name]: type === 'checkbox' ? checked : value,
         }));
-        if (errors[name]) {
-            setErrors(prev => ({
-                ...prev,
-                [name]: '',
-            }));
-        }
+        clearFieldError(name);
     };
 
-    const handleSubmit = (e) => {
+    const handleSubmit = async (e) => {
         e.preventDefault();
-        if (isDemoMode()) return;
+        if (isLoading || isDemoMode()) return;
+        resetFeedback();
         const newErrors = {};
 
         if (!formData.title.trim()) {
@@ -61,11 +59,15 @@ export default function CourseForm({
         }
 
         if (Object.keys(newErrors).length > 0) {
-            setErrors(newErrors);
+            reportValidation(newErrors);
             return;
         }
 
-        onSubmit(formData);
+        try {
+            await onSubmit(formData);
+        } catch (error) {
+            reportFailure(error);
+        }
     };
 
     const dialogRef = useDialogFocus(isOpen, onCancel, isLoading);
@@ -88,8 +90,9 @@ export default function CourseForm({
                     {isEditMode ? 'تعديل كورس' : 'إضافة كورس جديد'}
                 </h2>
 
-                <form onSubmit={handleSubmit} className="space-y-4">
+                <form ref={formRef} onSubmit={handleSubmit} noValidate className="space-y-4">
                     {isDemoMode() && <p className="rounded-lg bg-indigo-50 p-3 text-sm text-indigo-800">يمكنك تجربة النموذج؛ الحفظ معطّل في نسخة العرض.</p>}
+                    <FormFeedback message={feedback} isLoading={isLoading} />
                     <div>
                         <label htmlFor={titleId + '-title'} className="block text-sm font-medium text-gray-700 mb-1.5">
                             اسم الكورس
@@ -97,6 +100,9 @@ export default function CourseForm({
                         <input
                             type="text"
                             id={titleId + '-title'} name="title"
+                            required
+                            aria-invalid={!!errors.title}
+                            aria-describedby={errors.title ? titleId + '-title-error' : undefined}
                             value={formData.title}
                             onChange={handleChange}
                             placeholder="أدخل اسم الكورس"
@@ -106,7 +112,7 @@ export default function CourseForm({
                                 disabled:bg-gray-50 disabled:opacity-50 transition-all"
                         />
                         {errors.title && (
-                            <p className="text-xs text-red-600 mt-1">{errors.title}</p>
+                            <p id={titleId + '-title-error'} className="text-xs text-red-600 mt-1">{errors.title}</p>
                         )}
                     </div>
 
@@ -116,6 +122,8 @@ export default function CourseForm({
                         </label>
                         <textarea
                             id={titleId + '-description'} name="description"
+                            aria-invalid={!!errors.description}
+                            aria-describedby={errors.description ? titleId + '-description-error' : undefined}
                             value={formData.description}
                             onChange={handleChange}
                             placeholder="أدخل وصف الكورس"
@@ -125,6 +133,7 @@ export default function CourseForm({
                                 focus:outline-none focus:ring-2 focus:ring-indigo-300 focus:border-indigo-400
                                 disabled:bg-gray-50 disabled:opacity-50 transition-all resize-none"
                         />
+                        {errors.description && <p id={titleId + '-description-error'} className="text-xs text-red-600 mt-1">{errors.description}</p>}
                     </div>
 
                     {isEditMode && (
@@ -133,6 +142,8 @@ export default function CourseForm({
                                 type="checkbox"
                                 id={titleId + '-active'}
                                 name="is_active"
+                                aria-invalid={!!errors.is_active}
+                                aria-describedby={errors.is_active ? titleId + '-active-error' : undefined}
                                 checked={formData.is_active}
                                 onChange={handleChange}
                                 disabled={isLoading}
@@ -143,6 +154,7 @@ export default function CourseForm({
                             </label>
                         </div>
                     )}
+                    {errors.is_active && <p id={titleId + '-active-error'} className="text-xs text-red-600">{errors.is_active}</p>}
 
                     <div className="flex gap-3 pt-4">
                         <button

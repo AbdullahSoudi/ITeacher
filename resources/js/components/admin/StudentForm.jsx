@@ -1,6 +1,8 @@
 import { isDemoMode } from '../../utils/demo.js';
 import { useDialogFocus } from '../../hooks/useDialogFocus.js';
+import { useFormFeedback } from '../../hooks/useFormFeedback.js';
 import { useState, useEffect, useId } from 'react';
+import FormFeedback from '../ui/FormFeedback.jsx';
 
 export default function StudentForm({
     isOpen,
@@ -14,7 +16,7 @@ export default function StudentForm({
         phone: '',
         is_active: true,
     });
-    const [errors, setErrors] = useState({});
+    const { formRef, errors, feedback, resetFeedback, clearFieldError, reportValidation, reportFailure } = useFormFeedback(isLoading);
 
     useEffect(() => {
         if (student) {
@@ -30,8 +32,8 @@ export default function StudentForm({
                 is_active: true,
             });
         }
-        setErrors({});
-    }, [student, isOpen]);
+        resetFeedback();
+    }, [student, isOpen, resetFeedback]);
 
     const handleChange = (e) => {
         const { name, value, type, checked } = e.target;
@@ -39,17 +41,13 @@ export default function StudentForm({
             ...prev,
             [name]: type === 'checkbox' ? checked : value,
         }));
-        if (errors[name]) {
-            setErrors(prev => ({
-                ...prev,
-                [name]: '',
-            }));
-        }
+        clearFieldError(name);
     };
 
-    const handleSubmit = (e) => {
+    const handleSubmit = async (e) => {
         e.preventDefault();
-        if (isDemoMode()) return;
+        if (isLoading || isDemoMode()) return;
+        resetFeedback();
         const newErrors = {};
 
         if (!formData.name.trim()) {
@@ -61,11 +59,15 @@ export default function StudentForm({
         }
 
         if (Object.keys(newErrors).length > 0) {
-            setErrors(newErrors);
+            reportValidation(newErrors);
             return;
         }
 
-        onSubmit(formData);
+        try {
+            await onSubmit(formData);
+        } catch (error) {
+            reportFailure(error);
+        }
     };
 
     const dialogRef = useDialogFocus(isOpen, onCancel, isLoading);
@@ -88,8 +90,9 @@ export default function StudentForm({
                     {isEditMode ? 'تعديل طالب' : 'إضافة طالب جديد'}
                 </h2>
 
-                <form onSubmit={handleSubmit} className="space-y-4">
+                <form ref={formRef} onSubmit={handleSubmit} noValidate className="space-y-4">
                     {isDemoMode() && <p className="rounded-lg bg-indigo-50 p-3 text-sm text-indigo-800">يمكنك تجربة النموذج؛ الحفظ معطّل في نسخة العرض.</p>}
+                    <FormFeedback message={feedback} isLoading={isLoading} />
                     <div>
                         <label htmlFor={titleId + '-name'} className="block text-sm font-medium text-gray-700 mb-1.5">
                             الاسم
@@ -97,6 +100,9 @@ export default function StudentForm({
                         <input
                             type="text"
                             id={titleId + '-name'} name="name"
+                            required
+                            aria-invalid={!!errors.name}
+                            aria-describedby={errors.name ? titleId + '-name-error' : undefined}
                             value={formData.name}
                             onChange={handleChange}
                             placeholder="أدخل اسم الطالب"
@@ -106,7 +112,7 @@ export default function StudentForm({
                                 disabled:bg-gray-50 disabled:opacity-50 transition-all"
                         />
                         {errors.name && (
-                            <p className="text-xs text-red-600 mt-1">{errors.name}</p>
+                            <p id={titleId + '-name-error'} className="text-xs text-red-600 mt-1">{errors.name}</p>
                         )}
                     </div>
 
@@ -117,6 +123,10 @@ export default function StudentForm({
                         <input
                             type="tel"
                             id={titleId + '-phone'} name="phone"
+                            dir="ltr"
+                            required
+                            aria-invalid={!!errors.phone}
+                            aria-describedby={errors.phone ? titleId + '-phone-error' : undefined}
                             value={formData.phone}
                             onChange={handleChange}
                             placeholder="مثال: 966501234567"
@@ -126,7 +136,7 @@ export default function StudentForm({
                                 disabled:bg-gray-50 disabled:opacity-50 transition-all"
                         />
                         {errors.phone && (
-                            <p className="text-xs text-red-600 mt-1">{errors.phone}</p>
+                            <p id={titleId + '-phone-error'} className="text-xs text-red-600 mt-1">{errors.phone}</p>
                         )}
                     </div>
 
@@ -136,6 +146,8 @@ export default function StudentForm({
                                 type="checkbox"
                                 id={titleId + '-active'}
                                 name="is_active"
+                                aria-invalid={!!errors.is_active}
+                                aria-describedby={errors.is_active ? titleId + '-active-error' : undefined}
                                 checked={formData.is_active}
                                 onChange={handleChange}
                                 disabled={isLoading}
@@ -146,6 +158,7 @@ export default function StudentForm({
                             </label>
                         </div>
                     )}
+                    {errors.is_active && <p id={titleId + '-active-error'} className="text-xs text-red-600">{errors.is_active}</p>}
 
                     <div className="flex gap-3 pt-4">
                         <button

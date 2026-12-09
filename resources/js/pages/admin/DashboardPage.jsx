@@ -38,6 +38,7 @@ export default function DashboardPage() {
         {error && <div role="alert" className="rounded-xl bg-red-50 border border-red-200 p-4 text-sm text-red-800">
             {error} <button type="button" className="mr-3 font-medium underline" onClick={() => setAttempt(n => n + 1)}>إعادة المحاولة</button>
         </div>}
+        <p role="status" className="sr-only">{loading ? 'جاري تحميل الإحصائيات...' : ''}</p>
         <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-3 sm:gap-4" aria-busy={loading}>
             {cards.map(card => {
                 const content = <Card className={'p-4 h-full ' + (card.link ? 'hover:shadow-md transition-shadow' : '')}>

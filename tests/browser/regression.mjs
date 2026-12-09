@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
+import { exerciseAdminForms } from './forms.mjs';
 
 const base = 'http://127.0.0.1:8000';
 const adminEmail = process.env.ADMIN_EMAIL;
@@ -180,6 +181,8 @@ try {
     await visible(adminPage.getByRole('heading', { name: student.name, exact: true }));
     await visible(adminPage.getByText(extra.title, { exact: true }));
     console.log('PASS: actual student detail replaces placeholder and keyboard confirmation works');
+
+    await exerciseAdminForms({ page: adminPage, base, student, course, adminApi });
 
     const mobilePage = await newPage();
     await mobilePage.setViewportSize({ width: 390, height: 844 });

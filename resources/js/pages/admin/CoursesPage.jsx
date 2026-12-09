@@ -67,13 +67,6 @@ export default function AdminCoursesPage() {
             setEditingCourse(null);
             await fetchData(currentPage);
             showToast('تم إضافة الكورس بنجاح', 'success');
-        } catch (err) {
-            if (err.status === 422 && err.data?.errors) {
-                const messages = Object.values(err.data.errors).flat().join(', ');
-                showToast(messages, 'error');
-            } else {
-                showToast('فشل إضافة الكورس', 'error');
-            }
         } finally {
             setFormLoading(false);
         }
@@ -88,13 +81,6 @@ export default function AdminCoursesPage() {
             setEditingCourse(null);
             await fetchData(currentPage);
             showToast('تم تحديث الكورس بنجاح', 'success');
-        } catch (err) {
-            if (err.status === 422 && err.data?.errors) {
-                const messages = Object.values(err.data.errors).flat().join(', ');
-                showToast(messages, 'error');
-            } else {
-                showToast('فشل تحديث الكورس', 'error');
-            }
         } finally {
             setFormLoading(false);
         }
@@ -153,9 +139,9 @@ export default function AdminCoursesPage() {
             )}
 
             {loading && (
-                <div className="flex justify-center py-12">
+                <div role="status" className="flex justify-center py-12">
                     <div className="text-center">
-                        <div className="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-indigo-600"></div>
+                        <div aria-hidden="true" className="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-indigo-600"></div>
                         <p className="text-sm text-gray-600 mt-2">جاري تحميل الكورسات...</p>
                     </div>
                 </div>

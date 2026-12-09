@@ -78,6 +78,10 @@ export default function AppShell() {
 
     return (
         <div className="min-h-screen bg-slate-50">
+            <a href="#main-content" inert={mobile && sidebarOpen}
+                className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:right-2 focus:z-50 focus:rounded-lg focus:bg-indigo-700 focus:px-4 focus:py-3 focus:text-white">
+                الانتقال إلى المحتوى الرئيسي
+            </a>
             {/* Mobile overlay */}
             {sidebarOpen && (
                 <div
@@ -171,7 +175,7 @@ export default function AppShell() {
                 </header>
 
                 {/* Page content */}
-                <main className="flex-1 p-4 lg:p-6 max-w-6xl w-full mx-auto">
+                <main id="main-content" tabIndex={-1} className="scroll-mt-20 flex-1 p-4 lg:p-6 max-w-6xl w-full mx-auto">
                     {isDemoMode() && <div className="mb-5 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-indigo-200 bg-indigo-50 p-3 text-sm text-indigo-800"><span>نسخة عرض · بيانات وهمية · حفظ التعديلات معطّل.</span><button type="button" disabled={loggingOut} onClick={handleLogout} className="font-bold underline">تغيير وضع العرض</button></div>}
                     {error && <div role="alert" className="mb-4 rounded-lg bg-red-50 p-3 text-red-700">{error}</div>}
                     <Outlet />
