@@ -2,26 +2,35 @@ import { getSessionGeneration, invalidateSession, readCsrfCookie } from './sessi
 
 const API_BASE = '/api';
 
-export async function apiRequest(method, endpoint, body = null, { notify = true } = {}) {
+export async function apiRequest(method, endpoint, body = null, { notify = true, signal } = {}) {
+    signal?.throwIfAborted();
     const headers = { 'Content-Type': 'application/json', Accept: 'application/json' };
     const generation = getSessionGeneration();
     if (!['GET', 'HEAD', 'OPTIONS'].includes(method)) {
         const csrf = readCsrfCookie();
         if (csrf) headers['X-XSRF-TOKEN'] = csrf;
     }
-    const options = { method, headers, credentials: 'same-origin', cache: 'no-store' };
+    const options = { method, headers, credentials: 'same-origin', cache: 'no-store', signal };
     if (body !== null && ['POST', 'PUT', 'PATCH'].includes(method)) options.body = JSON.stringify(body);
 
     let response;
     try {
         response = await fetch(API_BASE + endpoint, options);
-    } catch {
+    } catch (error) {
+        signal?.throwIfAborted();
+        if (error?.name === 'AbortError') throw error;
         throw new Error('تعذر الاتصال بالخادم. تحقق من اتصالك وحاول مجدداً.');
     }
+    signal?.throwIfAborted();
 
     if (!response.ok) {
         let data = null;
-        try { data = await response.json(); } catch { /* Keep HTTP status for non-JSON responses. */ }
+        try { data = await response.json(); } catch (error) {
+            signal?.throwIfAborted();
+            if (error?.name === 'AbortError') throw error;
+            // Keep HTTP status for non-JSON responses.
+        }
+        signal?.throwIfAborted();
         const inactive = response.status === 403 && data?.code === 'ACCOUNT_INACTIVE';
         if (notify && (response.status === 401 || response.status === 419 || inactive)) {
             invalidateSession(generation, inactive ? 'inactive' : 'unauthorized');
@@ -40,5 +49,8 @@ export async function apiRequest(method, endpoint, body = null, { notify = true 
         error.data = response.status >= 500 ? null : data;
         throw error;
     }
-    return response.status === 204 ? null : response.json();
+    if (response.status === 204) return null;
+    const data = await response.json();
+    signal?.throwIfAborted();
+    return data;
 }

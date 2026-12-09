@@ -4,7 +4,7 @@ on:
   push:
     branches: ["main"]
   pull_request:
-    branches: ["main", "fix/p01-security-and-critical-bugs", "fix/p02-data-integrity", "fix/p03-dependency-security", "refactor/p04-backend-architecture", "refactor/p05-frontend-quality", "perf/p06-query-and-payload-efficiency", "feat/p07-session-and-release-hardening"]
+    branches: ["main", "fix/p01-security-and-critical-bugs", "fix/p02-data-integrity", "fix/p03-dependency-security", "refactor/p04-backend-architecture", "refactor/p05-frontend-quality", "perf/p06-query-and-payload-efficiency", "feat/p07-session-and-release-hardening", "release/portfolio-v1"]
 
 jobs:
   backend:

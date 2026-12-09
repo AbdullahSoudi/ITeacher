@@ -45,6 +45,46 @@ test('network error does not invalidate session', async () => {
     await assert.rejects(apiRequest('GET', '/auth/me'));
     assert.equal(getSessionGeneration(), initial);
 });
+test('aborting a read preserves AbortError and does not invalidate the session', async () => {
+    const controller = new AbortController();
+    const initial = getSessionGeneration();
+    globalThis.fetch = async (_url, { signal }) => {
+        assert.equal(signal, controller.signal);
+        return new Promise((_resolve, reject) => signal.addEventListener('abort', () => reject(signal.reason), { once: true }));
+    };
+    const pending = apiRequest('GET', '/admin/courses/options?page=1', null, { signal: controller.signal });
+    controller.abort();
+    await assert.rejects(pending, { name: 'AbortError' });
+    assert.equal(getSessionGeneration(), initial);
+});
+test('an aborted read cannot invalidate the session with a late unauthorized response', async () => {
+    const controller = new AbortController();
+    const initial = getSessionGeneration();
+    globalThis.fetch = async () => {
+        controller.abort();
+        return json({}, 401);
+    };
+    await assert.rejects(apiRequest('GET', '/admin/students/1/enrollments', null, { signal: controller.signal }), { name: 'AbortError' });
+    assert.equal(getSessionGeneration(), initial);
+});
+test('cancelling while reading an unauthorized response body does not invalidate the session', async () => {
+    const controller = new AbortController();
+    const initial = getSessionGeneration();
+    globalThis.fetch = async () => ({
+        ok: false, status: 401,
+        async json() { controller.abort(); throw controller.signal.reason; },
+    });
+    await assert.rejects(apiRequest('GET', '/admin/students/1/enrollments', null, { signal: controller.signal }), { name: 'AbortError' });
+    assert.equal(getSessionGeneration(), initial);
+});
+test('cancelling while reading a successful response body discards its data', async () => {
+    const controller = new AbortController();
+    globalThis.fetch = async () => ({
+        ok: true, status: 200,
+        async json() { controller.abort(); return [{ id: 1 }]; },
+    });
+    await assert.rejects(apiRequest('GET', '/admin/students/1/enrollments', null, { signal: controller.signal }), { name: 'AbortError' });
+});
 test('server failure hides raw internal error', async () => {
     globalThis.fetch = async () => json({ message: 'internal database error' }, 500);
     await assert.rejects(apiRequest('GET', '/auth/me'), error => error.status === 500 && error.data === null && !error.message.includes('database'));
