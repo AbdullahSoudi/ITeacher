@@ -58,17 +58,20 @@ export default function CredentialsModal({
                 <div className="space-y-4 mb-8">
                     {!isPasswordReset && (
                         <div>
-                            <label className="block text-xs font-medium text-gray-600 mb-2">
+                            <label htmlFor={titleId + '-code'} className="block text-xs font-medium text-gray-600 mb-2">
                                 كود الطالب (Student Code)
                             </label>
                             <div className="flex items-center gap-2">
                                 <input
                                     type="text"
+                                    id={titleId + '-code'}
+                                    dir="ltr"
                                     readOnly
                                     value={student?.student_code || ''}
                                     className="flex-1 min-w-0 px-4 py-3 rounded-lg border border-gray-200 bg-gray-50 text-sm font-mono text-gray-700"
                                 />
                                 <button
+                                    aria-label="نسخ كود الطالب"
                                     onClick={() => handleCopy(student?.student_code || '', 'code')}
                                     className="px-3 py-3 rounded-lg bg-indigo-50 text-indigo-600 hover:bg-indigo-100
                                         transition-colors text-sm font-medium"
@@ -80,17 +83,20 @@ export default function CredentialsModal({
                     )}
 
                     <div>
-                        <label className="block text-xs font-medium text-gray-600 mb-2">
+                        <label htmlFor={titleId + '-password'} className="block text-xs font-medium text-gray-600 mb-2">
                             كلمة المرور (Password)
                         </label>
                         <div className="flex items-center gap-2">
                             <input
                                 type="text"
+                                id={titleId + '-password'}
+                                dir="ltr"
                                 readOnly
                                 value={password || ''}
                                 className="flex-1 min-w-0 px-4 py-3 rounded-lg border border-gray-200 bg-gray-50 text-sm font-mono text-gray-700"
                             />
                             <button
+                                aria-label="نسخ كلمة المرور"
                                 onClick={() => handleCopy(password || '', 'password')}
                                 className="px-3 py-3 rounded-lg bg-indigo-50 text-indigo-600 hover:bg-indigo-100
                                     transition-colors text-sm font-medium"
@@ -102,6 +108,7 @@ export default function CredentialsModal({
                 </div>
 
                 {copyError && <p role="alert" className="mb-4 text-red-700 text-sm">{copyError}</p>}
+                <p role="status" className="sr-only">{copiedField === 'code' ? 'تم نسخ كود الطالب' : copiedField === 'password' ? 'تم نسخ كلمة المرور' : ''}</p>
                 <div className="p-4 rounded-lg bg-red-50 border border-red-200 mb-6">
                     <p className="text-xs text-red-800 text-center">
                         احفظ هذه البيانات في مكان آمن. لن تظهر مجددًا.

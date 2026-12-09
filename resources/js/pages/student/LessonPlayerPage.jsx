@@ -71,9 +71,9 @@ function LessonPlayer({ id }) {
 
   if (loading) {
     return (
-      <div className="container mx-auto px-4 py-8 flex justify-center">
+      <div role="status" className="container mx-auto px-4 py-8 flex justify-center">
         <div className="text-center">
-          <div className="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600 mb-4"></div>
+          <div aria-hidden="true" className="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600 mb-4"></div>
           <p className="text-sm text-gray-600">جاري تحميل الدرس...</p>
         </div>
       </div>

@@ -33,9 +33,9 @@ export default function MyCoursesPage() {
 
       {/* Loading State */}
       {loading && (
-        <div className="flex justify-center py-12">
+        <div role="status" className="flex justify-center py-12">
           <div className="text-center">
-            <div className="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600 mb-4"></div>
+            <div aria-hidden="true" className="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600 mb-4"></div>
             <p className="text-sm text-gray-600">جاري تحميل الكورسات...</p>
           </div>
         </div>

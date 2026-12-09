@@ -1,7 +1,7 @@
 import { useLatestRequest } from '../../hooks/useLatestRequest.js';
 import { extractYouTubeVideoId } from '../../utils/youtube.js';
 import { useParams, Link, useNavigate } from 'react-router-dom';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import * as courseApi from '../../api/admin/courses';
 import * as lessonApi from '../../api/admin/lessons';
 import { revokeEnrollment } from '../../api/admin/enrollments';
@@ -25,6 +25,15 @@ function AdminCourseDetail({ id }) {
     const [loading, setLoading] = useState(true);
     const [loadError, setLoadError] = useState(null);
     const beginRequest = useLatestRequest();
+    const pageHeading = useRef(null);
+    const focusAfterSave = useRef(false);
+
+    useEffect(() => {
+        if (!loading && focusAfterSave.current) {
+            focusAfterSave.current = false;
+            pageHeading.current?.focus();
+        }
+    }, [loading, course]);
 
     // Modal states
     const [courseFormOpen, setCourseFormOpen] = useState(false);
@@ -75,11 +84,10 @@ function AdminCourseDetail({ id }) {
         setCourseFormLoading(true);
         try {
             await courseApi.updateCourse(id, formData);
+            focusAfterSave.current = true;
             setCourseFormOpen(false);
             await fetchData();
             showToast('تم تحديث الكورس بنجاح', 'success');
-        } catch (err) {
-            showToast('فشل تحديث الكورس', 'error');
         } finally {
             setCourseFormLoading(false);
         }
@@ -96,17 +104,11 @@ function AdminCourseDetail({ id }) {
                 formData.youtube_url,
                 formData.order
             );
+            focusAfterSave.current = true;
             setLessonFormOpen(false);
             setEditingLesson(null);
             await fetchData();
             showToast('تم إضافة الدرس بنجاح', 'success');
-        } catch (err) {
-            if (err.status === 422 && err.data?.errors) {
-                const messages = Object.values(err.data.errors).flat().join(', ');
-                showToast(messages, 'error');
-            } else {
-                showToast('فشل إضافة الدرس', 'error');
-            }
         } finally {
             setLessonFormLoading(false);
         }
@@ -117,12 +119,11 @@ function AdminCourseDetail({ id }) {
         setLessonFormLoading(true);
         try {
             await lessonApi.updateLesson(editingLesson.id, formData);
+            focusAfterSave.current = true;
             setLessonFormOpen(false);
             setEditingLesson(null);
             await fetchData();
             showToast('تم تحديث الدرس بنجاح', 'success');
-        } catch (err) {
-            showToast('فشل تحديث الدرس', 'error');
         } finally {
             setLessonFormLoading(false);
         }
@@ -191,9 +192,9 @@ function AdminCourseDetail({ id }) {
 
     if (loading) {
         return (
-            <div className="flex justify-center py-12">
+            <div role="status" className="flex justify-center py-12">
                 <div className="text-center">
-                    <div className="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-indigo-600"></div>
+                    <div aria-hidden="true" className="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-indigo-600"></div>
                     <p className="text-sm text-gray-600 mt-2">جاري التحميل...</p>
                 </div>
             </div>
@@ -203,7 +204,7 @@ function AdminCourseDetail({ id }) {
     if (!course) {
         return (
             <div className="text-center py-12">
-                <h2 role="alert" className="text-lg font-bold text-gray-900">{loadError || 'لم يتم العثور على الكورس'}</h2>
+                <h2 ref={pageHeading} tabIndex={-1} role="alert" className="text-lg font-bold text-gray-900">{loadError || 'لم يتم العثور على الكورس'}</h2>
                 <button type="button" onClick={fetchData} className="block mx-auto mt-3 text-indigo-700 underline">إعادة المحاولة</button>
                 <Link to="/admin/courses" className="text-indigo-600 hover:underline mt-2 inline-block">
                     العودة للكورسات
@@ -226,7 +227,7 @@ function AdminCourseDetail({ id }) {
                     </svg>
                 </Link>
                 <div className="flex-1">
-                    <h1 className="text-3xl font-bold text-gray-900">{course.title}</h1>
+                    <h1 ref={pageHeading} tabIndex={-1} className="text-3xl font-bold text-gray-900">{course.title}</h1>
                     <p className="text-sm text-gray-600 mt-1">{course.description || 'بدون وصف'}</p>
                 </div>
                 <span className={`px-3 py-1 rounded-full text-sm font-medium ${
