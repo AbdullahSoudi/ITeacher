@@ -19,12 +19,29 @@ class ManageEnrollment
                 throw ValidationException::withMessages(['course_ids' => 'إحدى الدورات المختارة غير موجودة.']);
             }
 
-            $result = [];
-            foreach ($courseIds as $courseId) {
-                $result[] = Enrollment::firstOrCreate(['user_id' => $lockedStudent->id, 'course_id' => $courseId]);
+            $enrollments = Enrollment::where('user_id', $lockedStudent->id)
+                ->whereIn('course_id', $courseIds)->get()->keyBy('course_id');
+            $missingIds = array_diff($courseIds, $enrollments->keys()->all());
+
+            if ($missingIds) {
+                $now = now();
+                $rows = array_map(fn ($courseId) => [
+                    'user_id' => $lockedStudent->id,
+                    'course_id' => $courseId,
+                    'created_at' => $now,
+                    'updated_at' => $now,
+                ], array_values($missingIds));
+
+                // The student lock serializes enrollment changes; do not hide insert failures.
+                Enrollment::insert($rows);
+                $created = Enrollment::where('user_id', $lockedStudent->id)
+                    ->whereIn('course_id', $missingIds)->get();
+                foreach ($created as $enrollment) {
+                    $enrollments->put($enrollment->course_id, $enrollment);
+                }
             }
 
-            return $result;
+            return array_map(fn ($courseId) => $enrollments->get($courseId), $courseIds);
         }, 3);
     }
 

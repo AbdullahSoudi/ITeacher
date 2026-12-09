@@ -154,7 +154,16 @@ try {
     const adminPage = await newPage();
     await login(adminPage, adminEmail, adminPassword, '/admin/dashboard');
     await adminPage.getByRole('link', { name: 'الطلاب', exact: true }).click();
+    const studentSearch = adminPage.getByLabel('البحث عن الطلاب', { exact: true });
+    await studentSearch.fill('no-matching-student');
+    await studentSearch.press('Enter');
+    await visible(adminPage.getByRole('heading', { name: 'لا توجد طلاب', exact: true }));
+    await visible(adminPage.getByText('البحث عن الطلاب', { exact: true }));
+    await studentSearch.fill(student.student_code);
+    await studentSearch.press('Enter');
     const row = adminPage.getByRole('row').filter({ hasText: student.name });
+    await visible(row);
+    console.log('PASS: labeled student search filters by keyboard and recovers from no results');
     await row.getByRole('button', { name: 'تسجيل', exact: true }).click();
     const modal = adminPage.getByRole('dialog', { name: 'تسجيل الكورسات', exact: true });
     await visible(modal.getByText(course.title, { exact: true }));

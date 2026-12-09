@@ -2,8 +2,9 @@
 
 namespace App\Http\Requests\Admin;
 
+use App\Models\Course;
 use Illuminate\Foundation\Http\FormRequest;
-use Illuminate\Validation\Rule;
+use Illuminate\Validation\Validator;
 
 class StoreEnrollmentRequest extends FormRequest
 {
@@ -13,8 +14,25 @@ class StoreEnrollmentRequest extends FormRequest
     {
         return [
             'course_ids'   => ['required', 'array', 'list', 'min:1', 'max:100'],
-            'course_ids.*' => ['bail', 'required', 'integer', 'min:1', 'distinct', Rule::exists('courses', 'id')->whereNull('deleted_at')],
+            'course_ids.*' => ['bail', 'required', 'integer', 'min:1', 'distinct'],
         ];
+    }
+
+    public function after(): array
+    {
+        return [function (Validator $validator) {
+            if ($validator->errors()->isNotEmpty()) {
+                return;
+            }
+
+            $ids = $this->input('course_ids');
+            $existingIds = Course::whereIn('id', $ids)->pluck('id')->flip();
+            foreach ($ids as $index => $id) {
+                if (! $existingIds->has((int) $id)) {
+                    $validator->errors()->add("course_ids.{$index}", 'إحدى الدورات المختارة غير موجودة.');
+                }
+            }
+        }];
     }
 
     public function messages(): array
@@ -26,7 +44,6 @@ class StoreEnrollmentRequest extends FormRequest
             'course_ids.max'      => 'يمكن تسجيل 100 دورة كحد أقصى في الطلب الواحد.',
             'course_ids.*.distinct' => 'لا يمكن تكرار الدورة في الطلب نفسه.',
             'course_ids.*.integer' => 'معرّفات الدورات يجب أن تكون أرقاماً.',
-            'course_ids.*.exists'  => 'إحدى الدورات المختارة غير موجودة.',
         ];
     }
 }
