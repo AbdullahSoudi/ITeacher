@@ -1,5 +1,7 @@
 # ITeacher
 
+> **Portfolio release:** The improved, verified implementation is available on [release/portfolio-v1](https://github.com/AbdullahSoudi/ITeacher/tree/release/portfolio-v1), with a [read-only live demo](https://iteacher-demo-demo.up.railway.app/) and [release verification](https://github.com/AbdullahSoudi/ITeacher/blob/release/portfolio-v1/docs/portfolio-verification.md). The documentation below describes the original implementation on `main`, not the portfolio release.
+
 A private LMS (Learning Management System) for a single teacher to manage students, courses, and video-based lessons. The admin creates student accounts, organises courses with YouTube lessons, controls enrollments, and tracks lesson completion per student.
 
 ---
